@@ -1,0 +1,26 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\domain\domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="microsoft.entityframeworkcore" Version="8.0.20" />
+    <PackageReference Include="microsoft.extensions.caching.memory" Version="8.0.1" />
+    <PackageReference Include="microsoft.extensions.configuration" Version="10.0.12" />
+    <PackageReference Include="microsoft.extensions.configuration.binder" Version="10.0.12" />
+    <PackageReference Include="Microsoft.Extensions.Identity.Core" Version="10.0.12" />
+    <PackageReference Include="newtonsoft.json" Version="13.0.4" />
+    <PackageReference Include="npgsql.entityframeworkcore.postgresql" Version="8.0.11" />
+    <PackageReference Include="serilog" Version="4.2.0" />
+    <PackageReference Include="system.identitymodel.tokens.jwt" Version="8.15.0" />
+    <PackageReference Include="UAParser" Version="3.1.47" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>
