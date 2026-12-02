@@ -11,6 +11,7 @@ using Domain.Entities;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
 using Application.Settings;
+using Application.DTOs.RefreshToken;
 namespace Application.Services;
 
 public class UserService : IUserService
@@ -19,10 +20,10 @@ public class UserService : IUserService
     private readonly IUserRoleRepository _userRoleRepo;
     private readonly IJwtTokenService _jwtTokenService;
     private readonly IAuthSessionRepository _authSessionRepository;
-    private readonly IRepository<RefreshToken> _refreshTokenRepository;
+    private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IRepository<UserRole> _userRoleRepository;
     private readonly JwtSettings _jwtSettings;
-    public UserService(IUserRepository repo, IUserRoleRepository userRoleRepo, IJwtTokenService jwtTokenService, IAuthSessionRepository authSessionRepository, IRepository<RefreshToken> refreshTokenRepository, IRepository<UserRole> userRoleRepository, IOptions<JwtSettings> jwtSettings){
+    public UserService(IUserRepository repo, IUserRoleRepository userRoleRepo, IJwtTokenService jwtTokenService, IAuthSessionRepository authSessionRepository, IRefreshTokenRepository refreshTokenRepository, IRepository<UserRole> userRoleRepository, IOptions<JwtSettings> jwtSettings){
         _repo = repo;
         _userRoleRepo = userRoleRepo;
         _jwtTokenService=jwtTokenService;
@@ -204,6 +205,70 @@ Console.WriteLine(JsonSerializer.Serialize(entity, new JsonSerializerOptions
         }
 
         return TResponse<bool>.SuccessResponse(true);
+    }
+
+    public async Task<TResponse<RefreshTokenResponseDTO>> RefreshTokenAsync(RefreshTokenRequestDTO request, string userAgent, string ipAddress)
+    {
+        if (string.IsNullOrWhiteSpace(request.Token))
+        {
+            return TResponse<RefreshTokenResponseDTO>.FailResponse("Thiếu refresh token!", 401);
+        }
+        var Tokenhash = _jwtTokenService.ComputeSha256Hash(request.Token);
+        var refreshtoken= await _refreshTokenRepository.GetRefreshTokenHashAsync(Tokenhash);
+        if (refreshtoken==null || refreshtoken.RevokedAt != null || refreshtoken.ExpiresAt <= DateTime.UtcNow)
+        {
+            return TResponse<RefreshTokenResponseDTO>.FailResponse("Refresh token không hợp lệ!", 401);
+        }
+      
+        var session =await _authSessionRepository.GetByIdAsync(refreshtoken.SessionId);
+        if (session==null || session.Status != AuthSessionStatus.Active || session.RevokedAt != null || session.ExpiresAt <= DateTime.UtcNow || session.AbsoluteExpiresAt <= DateTime.UtcNow)
+        {
+            return TResponse<RefreshTokenResponseDTO>.FailResponse("Phiên làm việc không hợp lệ!", 401);
+        }
+        if (refreshtoken.UsedAt != null)
+           {
+            if (session != null)
+            {
+                session.Status = AuthSessionStatus.Revoked;
+                session.RevokedAt = DateTime.UtcNow;
+                session.RevokedReason = "Refresh token reuse detected";
+                await _authSessionRepository.UpdateAsync(session);
+            }
+            return TResponse<RefreshTokenResponseDTO>.FailResponse("Refresh token đã được sử dụng!", 401);
+        }
+        var user = await _repo.GetByIdAsync(session.UserId);
+        if (user == null || user.IsDeleted)
+        {
+            return TResponse<RefreshTokenResponseDTO>.FailResponse("Người dùng không tồn tại!", 400);
+        }
+
+        var newRefreshToken = _jwtTokenService.GenerateRefreshToken();
+        var newAccessToken = _jwtTokenService.GenerateAccessToken(await _repo.GetByIdAsync(session.UserId), (await _userRoleRepo.GetRolesByUserIdAsync(session.UserId)).Select(r => r.Code));
+        var newRefreshTokenEntity = new RefreshToken
+        {
+            SessionId = session.Id,
+            TokenHash = newRefreshToken.TokenHash,
+            FamilyId = refreshtoken.FamilyId,
+            ExpiresAt = newRefreshToken.ExpiresAt
+        };
+        await _refreshTokenRepository.CreateAsync(newRefreshTokenEntity);
+         // Mark the old refresh token as used
+        refreshtoken.UsedAt = DateTime.UtcNow;
+        refreshtoken.ReplacedById = newRefreshTokenEntity.Id;
+        await _refreshTokenRepository.UpdateAsync(refreshtoken);
+        // Update the session's last used time and expiration
+        session.LastUsedAt = DateTime.UtcNow;
+        session.ExpiresAt = newRefreshToken.ExpiresAt;
+        session.UserAgent = userAgent;
+        session.IpAddress = ipAddress ?? string.Empty;
+        await _authSessionRepository.UpdateAsync(session);
+        // Return the new tokens to the client
+        return TResponse<RefreshTokenResponseDTO>.SuccessResponse(new RefreshTokenResponseDTO
+        {
+            AccessToken = newAccessToken,
+            RefreshToken = newRefreshToken.RawToken,
+            ExpiresAt = newRefreshToken.ExpiresAt
+        });
     }
 
     private static string Validate(UserBaseDTO r)

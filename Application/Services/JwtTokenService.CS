@@ -60,10 +60,22 @@ public class JwtTokenService : IJwtTokenService
         return Handler.WriteToken(token); // Trả về chuỗi JWT
     }
 
+   public string ComputeSha256Hash(string rawData)
+   {
+    ArgumentNullException.ThrowIfNull(rawData);
+
+    var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(rawData));
+    return Convert.ToHexString(bytes);
+   }
+
     public (string RawToken, string TokenHash, DateTime ExpiresAt) GenerateRefreshToken()
     {
-        var rawToken = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
-        var tokenHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(rawToken)));
-        return (rawToken, tokenHash, DateTime.UtcNow.AddDays(_jwt.RefreshTokenExpirationDays));
+    var rawToken = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
+
+    var tokenHash = ComputeSha256Hash(rawToken);
+
+    var expiresAt = DateTime.UtcNow.AddDays(_jwt.RefreshTokenExpirationDays);
+
+    return (rawToken, tokenHash, expiresAt);
     }
 }

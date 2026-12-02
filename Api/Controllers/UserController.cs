@@ -2,7 +2,7 @@ using Application.DTOs.User;
 using Application.IServices;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-
+using Application.DTOs.RefreshToken;
 namespace Api.Controllers;
 
 /// <summary>Quản lý Người dùng</summary>
@@ -49,5 +49,13 @@ public class UserController : BaseController
     public async Task<IActionResult> Logout(string DeviceId) {
         var userId = HttpContext.User.Claims.FirstOrDefault(c => c.Type == "sub")?.Value;
         return Ok(await _service.LogoutAsync(userId,DeviceId));
+    }
+
+    [AllowAnonymous]
+    [HttpPost("refresh-token")]
+    public async Task<IActionResult> RefreshToken([FromBody] RefreshTokenRequestDTO request) {
+        var userAgent = HttpContext.Request.Headers.UserAgent.ToString();
+        var ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
+        return Ok(await _service.RefreshTokenAsync(request, userAgent, ipAddress));
     }
 }

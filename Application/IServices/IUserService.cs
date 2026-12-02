@@ -2,7 +2,7 @@
 
 using Application.DTOs.EForm;
 using Application.DTOs.User;
-
+using Application.DTOs.RefreshToken;
 namespace Application.IServices;
 
 public interface IUserService
@@ -15,4 +15,6 @@ public interface IUserService
     Task<TResponse<bool>> DeleteAsync(Guid id);
     Task<TResponse<UserLoginReponseDTO>> LoginAsync(UserLoginDTO request,String userAgent, string ipAddress);
     Task<TResponse<bool>> LogoutAsync(string userId, string deviceId);
+
+    Task<TResponse<RefreshTokenResponseDTO>> RefreshTokenAsync(RefreshTokenRequestDTO request, string userAgent, string ipAddress);
 }
