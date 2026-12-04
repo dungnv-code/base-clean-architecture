@@ -1,3 +1,4 @@
+using System.IdentityModel.Tokens.Jwt;
 using System.Reflection;
 using System.Security.Claims;
 using System.Text;
@@ -29,6 +30,7 @@ var jwt = builder.Configuration.GetSection(JwtSettings.SectionName).Get<JwtSetti
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(o =>
     {
+        o.MapInboundClaims = false;
         o.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true, // Kiểm tra issuer của token
@@ -40,7 +42,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Secret)), // Khóa ký token
             ClockSkew = TimeSpan.FromMinutes(1), // Cho phép lệch thời gian 1 phút
             RoleClaimType = ClaimTypes.Role,
-            NameClaimType = ClaimTypes.Name
+            NameClaimType = JwtRegisteredClaimNames.Name
         };
         o.Events = new JwtBearerEvents
         {

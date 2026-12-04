@@ -181,8 +181,16 @@ Console.WriteLine(JsonSerializer.Serialize(entity, new JsonSerializerOptions
         {
             return TResponse<bool>.FailResponse("Thiếu thông tin người dùng!", 400);
         }
+        
+        if (string.IsNullOrWhiteSpace(deviceId))
+        {
+            return TResponse<bool>.FailResponse("Thiếu deviceId!", 400);
+        }
 
-        var userGuid = Guid.Parse(userId);
+        if (!Guid.TryParse(userId, out var userGuid))
+        {
+            return TResponse<bool>.FailResponse("Thông tin người dùng không hợp lệ!", 401);
+        }
         var existingSession = await _authSessionRepository.GetByUserAndDeviceAsync(userGuid, deviceId);
         if (existingSession == null)
         {
@@ -226,13 +234,19 @@ Console.WriteLine(JsonSerializer.Serialize(entity, new JsonSerializerOptions
             return TResponse<RefreshTokenResponseDTO>.FailResponse("Phiên làm việc không hợp lệ!", 401);
         }
         if (refreshtoken.UsedAt != null)
-           {
-            if (session != null)
+        {
+            var now = DateTime.UtcNow;
+            session.Status = AuthSessionStatus.Revoked;
+            session.RevokedAt = now;
+            session.RevokedReason = "Refresh token reuse detected";
+            await _authSessionRepository.UpdateAsync(session);
+            var activeTokens = await _refreshTokenRepository.GetListAsync(
+                x => x.SessionId == session.Id && x.UsedAt == null && x.RevokedAt == null);
+            foreach (var activeToken in activeTokens)
             {
-                session.Status = AuthSessionStatus.Revoked;
-                session.RevokedAt = DateTime.UtcNow;
-                session.RevokedReason = "Refresh token reuse detected";
-                await _authSessionRepository.UpdateAsync(session);
+                activeToken.RevokedAt = now;
+                activeToken.RevokedReason = "Refresh token reuse detected";
+                await _refreshTokenRepository.UpdateAsync(activeToken);
             }
             return TResponse<RefreshTokenResponseDTO>.FailResponse("Refresh token đã được sử dụng!", 401);
         }

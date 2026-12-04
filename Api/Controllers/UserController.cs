@@ -3,6 +3,9 @@ using Application.IServices;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Application.DTOs.RefreshToken;
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+
 namespace Api.Controllers;
 
 /// <summary>Quản lý Người dùng</summary>
@@ -46,9 +49,11 @@ public class UserController : BaseController
 
     [Authorize]
     [HttpPost("logout")]
-    public async Task<IActionResult> Logout(string DeviceId) {
-        var userId = HttpContext.User.Claims.FirstOrDefault(c => c.Type == "sub")?.Value;
-        return Ok(await _service.LogoutAsync(userId,DeviceId));
+    public async Task<IActionResult> Logout([FromQuery] string deviceId) {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)
+                 ?? User.FindFirstValue(JwtRegisteredClaimNames.Sub)
+                 ?? User.FindFirstValue("sub");
+        return Ok(await _service.LogoutAsync(userId, deviceId));
     }
 
     [AllowAnonymous]
