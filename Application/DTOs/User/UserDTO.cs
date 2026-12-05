@@ -19,7 +19,7 @@ public class UserRequestDTO : UserBaseDTO
     public string Password { get; set; }
 
     public string IdRole { get; set; }
-    
+
 }
 
 public class UserResponseDTO

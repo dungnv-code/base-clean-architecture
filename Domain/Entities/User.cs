@@ -13,7 +13,6 @@ public class User : BaseEntity
     public bool IsDeleted { get; set; } = false;
 
     public Guid? TenantId { get; set; }
-    public int TokenVersion { get; set; }
     public string SecurityStamp { get; set; } = Guid.NewGuid().ToString();
 
     public ICollection<UserRole> Roles { get; set; } = new List<UserRole>();

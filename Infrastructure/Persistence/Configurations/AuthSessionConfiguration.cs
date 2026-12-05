@@ -21,7 +21,7 @@ public class AuthSessionConfiguration : IEntityTypeConfiguration<AuthSession>
         e.Property(x => x.IpAddress).HasMaxLength(64);
         e.Property(x => x.RevokedReason).HasMaxLength(256);
         e.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
-
+        e.Property(x => x.TokenVersion).HasDefaultValue(0);
         e.HasOne(x => x.User)
             .WithMany(u => u.AuthSessions)
             .HasForeignKey(x => x.UserId)

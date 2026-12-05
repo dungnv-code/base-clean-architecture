@@ -13,7 +13,7 @@ public class AuthSessionRepository : Repository<AuthSession>, IAuthSessionReposi
 
     public async Task<AuthSession> GetByUserAndDeviceAsync(Guid userId, string deviceId)
     {
-        var query = _dbSet.Where(x => x.UserId == userId && x.Status == AuthSessionStatus.Active && x.RevokedAt == null  && x.ExpiresAt > DateTime.UtcNow && x.AbsoluteExpiresAt > DateTime.UtcNow);
+        var query = _dbSet.Where(x => x.UserId == userId && x.Status == AuthSessionStatus.Active && x.RevokedAt == null && x.ExpiresAt > DateTime.UtcNow && x.AbsoluteExpiresAt > DateTime.UtcNow);
         if (!string.IsNullOrWhiteSpace(deviceId))
         {
             var value = deviceId.Trim();

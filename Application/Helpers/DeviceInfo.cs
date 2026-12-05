@@ -1,6 +1,7 @@
 using UAParser;
 
 namespace Application.Helpers;
+
 public static class DeviceInfoHelper
 {
     private static readonly Parser _parser = Parser.GetDefault();

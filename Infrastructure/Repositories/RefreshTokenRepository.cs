@@ -5,6 +5,7 @@ using Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Infrastructure.Repositories;
+
 class RefreshTokenRepository : Repository<RefreshToken>, IRefreshTokenRepository
 {
     public RefreshTokenRepository(AppDbContext context) : base(context) { }

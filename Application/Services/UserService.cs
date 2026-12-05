@@ -1,17 +1,17 @@
 #nullable disable
 
+using System.Text.Json;
 using Application.Constants;
 using Application.DTOs.Common;
 using Application.DTOs.EForm;
+using Application.DTOs.RefreshToken;
 using Application.DTOs.User;
 using Application.Helpers;
 using Application.IRepositories;
 using Application.IServices;
-using Domain.Entities;
-using System.Text.Json;
-using Microsoft.Extensions.Options;
 using Application.Settings;
-using Application.DTOs.RefreshToken;
+using Domain.Entities;
+using Microsoft.Extensions.Options;
 namespace Application.Services;
 
 public class UserService : IUserService
@@ -23,14 +23,15 @@ public class UserService : IUserService
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IRepository<UserRole> _userRoleRepository;
     private readonly JwtSettings _jwtSettings;
-    public UserService(IUserRepository repo, IUserRoleRepository userRoleRepo, IJwtTokenService jwtTokenService, IAuthSessionRepository authSessionRepository, IRefreshTokenRepository refreshTokenRepository, IRepository<UserRole> userRoleRepository, IOptions<JwtSettings> jwtSettings){
+    public UserService(IUserRepository repo, IUserRoleRepository userRoleRepo, IJwtTokenService jwtTokenService, IAuthSessionRepository authSessionRepository, IRefreshTokenRepository refreshTokenRepository, IRepository<UserRole> userRoleRepository, IOptions<JwtSettings> jwtSettings)
+    {
         _repo = repo;
         _userRoleRepo = userRoleRepo;
-        _jwtTokenService=jwtTokenService;
-        _authSessionRepository=authSessionRepository;
-        _refreshTokenRepository=refreshTokenRepository;
-        _userRoleRepository=userRoleRepository;
-        _jwtSettings=jwtSettings.Value;
+        _jwtTokenService = jwtTokenService;
+        _authSessionRepository = authSessionRepository;
+        _refreshTokenRepository = refreshTokenRepository;
+        _userRoleRepository = userRoleRepository;
+        _jwtSettings = jwtSettings.Value;
     }
 
     public async Task<TResponse<List<UserResponseDTO>>> GetListAsync(UserQueryDTO query)
@@ -48,11 +49,11 @@ public class UserService : IUserService
     public async Task<TResponse<UserResponseDTO>> GetByIdAsync(Guid id)
     {
         var entity = await _repo.GetByIdAsync(id);
-     Console.WriteLine("Entity:");
-Console.WriteLine(JsonSerializer.Serialize(entity, new JsonSerializerOptions
-{
-    WriteIndented = true
-}));
+        Console.WriteLine("Entity:");
+        Console.WriteLine(JsonSerializer.Serialize(entity, new JsonSerializerOptions
+        {
+            WriteIndented = true
+        }));
         return entity == null
             ? TResponse<UserResponseDTO>.FailResponse(UserMessage.NOT_FOUND, 404)
             : TResponse<UserResponseDTO>.SuccessResponse(Map(entity));
@@ -66,7 +67,7 @@ Console.WriteLine(JsonSerializer.Serialize(entity, new JsonSerializerOptions
         try
         {
             var entity = new User { Name = request.Name.Trim(), Email = request.Email.Trim(), PhoneNumber = request.PhoneNumber.Trim(), Address = request.Address.Trim(), Avatar = request.Avatar.Trim(), Password = pwHash.Trim() };
-            var userRole= new UserRole { UserId=entity.Id, RoleId=Guid.Parse(request.IdRole) };
+            var userRole = new UserRole { UserId = entity.Id, RoleId = Guid.Parse(request.IdRole) };
             var newUser = await _repo.CreateAsync(entity);
             await _userRoleRepository.CreateAsync(userRole);
             return TResponse<UserResponseDTO>.SuccessResponse(Map(newUser));
@@ -98,7 +99,7 @@ Console.WriteLine(JsonSerializer.Serialize(entity, new JsonSerializerOptions
         return ok ? TResponse<bool>.SuccessResponse(true) : TResponse<bool>.FailResponse(UserMessage.NOT_FOUND, 404);
     }
 
-    public async Task<TResponse<UserLoginReponseDTO>> LoginAsync(UserLoginDTO request,String userAgent, string ipAddress)
+    public async Task<TResponse<UserLoginReponseDTO>> LoginAsync(UserLoginDTO request, String userAgent, string ipAddress)
     {
         if (string.IsNullOrWhiteSpace(request.Email))
         {
@@ -109,7 +110,7 @@ Console.WriteLine(JsonSerializer.Serialize(entity, new JsonSerializerOptions
         {
             return TResponse<UserLoginReponseDTO>.FailResponse("Thiếu mật khẩu!", 400);
         }
-        
+
         var User = await _repo.GetByEmailAsync(request.Email);
         if (User == null || User.IsDeleted) return TResponse<UserLoginReponseDTO>.FailResponse(UserMessage.NOT_FOUND, 401);
 
@@ -118,7 +119,7 @@ Console.WriteLine(JsonSerializer.Serialize(entity, new JsonSerializerOptions
             return TResponse<UserLoginReponseDTO>.FailResponse(UserMessage.NOT_PASS, 401);
         }
         var roles = await _userRoleRepo.GetRolesByUserIdAsync(User.Id);
-        var accessToken=  _jwtTokenService.GenerateAccessToken(User, roles.Select(r=>r.Code));
+
         var generatedRefreshToken = _jwtTokenService.GenerateRefreshToken();
         var now = DateTime.UtcNow;
         var deviceId = string.IsNullOrWhiteSpace(request.DeviceId) ? null : request.DeviceId.Trim();
@@ -135,6 +136,7 @@ Console.WriteLine(JsonSerializer.Serialize(entity, new JsonSerializerOptions
                 UserAgent = userAgent,
                 IpAddress = ipAddress ?? string.Empty,
                 LastUsedAt = now,
+                TokenVersion = 0,
                 ExpiresAt = generatedRefreshToken.ExpiresAt,
                 AbsoluteExpiresAt = now.AddDays(_jwtSettings.AbsoluteSessionExpirationDays),
             };
@@ -146,10 +148,11 @@ Console.WriteLine(JsonSerializer.Serialize(entity, new JsonSerializerOptions
             session.UserAgent = userAgent;
             session.IpAddress = ipAddress ?? string.Empty;
             session.LastUsedAt = now;
+            session.TokenVersion = 0;
             session.ExpiresAt = generatedRefreshToken.ExpiresAt;
             await _authSessionRepository.UpdateAsync(session);
         }
-
+        var accessToken = _jwtTokenService.GenerateAccessToken(User, roles.Select(r => r.Code), session.TokenVersion);
         var activeTokens = await _refreshTokenRepository.GetListAsync(
             x => x.SessionId == session.Id && x.UsedAt == null && x.RevokedAt == null);
         foreach (var activeToken in activeTokens)
@@ -181,7 +184,7 @@ Console.WriteLine(JsonSerializer.Serialize(entity, new JsonSerializerOptions
         {
             return TResponse<bool>.FailResponse("Thiếu thông tin người dùng!", 400);
         }
-        
+
         if (string.IsNullOrWhiteSpace(deviceId))
         {
             return TResponse<bool>.FailResponse("Thiếu deviceId!", 400);
@@ -191,6 +194,7 @@ Console.WriteLine(JsonSerializer.Serialize(entity, new JsonSerializerOptions
         {
             return TResponse<bool>.FailResponse("Thông tin người dùng không hợp lệ!", 401);
         }
+
         var existingSession = await _authSessionRepository.GetByUserAndDeviceAsync(userGuid, deviceId);
         if (existingSession == null)
         {
@@ -201,6 +205,7 @@ Console.WriteLine(JsonSerializer.Serialize(entity, new JsonSerializerOptions
         existingSession.Status = AuthSessionStatus.Revoked;
         existingSession.RevokedAt = now;
         existingSession.RevokedReason = "User logged out";
+        existingSession.TokenVersion += 1;
         await _authSessionRepository.UpdateAsync(existingSession);
 
         var activeTokens = await _refreshTokenRepository.GetListAsync(
@@ -215,23 +220,27 @@ Console.WriteLine(JsonSerializer.Serialize(entity, new JsonSerializerOptions
         return TResponse<bool>.SuccessResponse(true);
     }
 
-    public async Task<TResponse<RefreshTokenResponseDTO>> RefreshTokenAsync(RefreshTokenRequestDTO request, string userAgent, string ipAddress)
+    public async Task<TResponse<RefreshTokenResponseDTO>> RefreshTokenAsync(RefreshTokenRequestDTO request, string userAgent, string ipAddress, int AuTokenVersion)
     {
         if (string.IsNullOrWhiteSpace(request.Token))
         {
             return TResponse<RefreshTokenResponseDTO>.FailResponse("Thiếu refresh token!", 401);
         }
         var Tokenhash = _jwtTokenService.ComputeSha256Hash(request.Token);
-        var refreshtoken= await _refreshTokenRepository.GetRefreshTokenHashAsync(Tokenhash);
-        if (refreshtoken==null || refreshtoken.RevokedAt != null || refreshtoken.ExpiresAt <= DateTime.UtcNow)
+        var refreshtoken = await _refreshTokenRepository.GetRefreshTokenHashAsync(Tokenhash);
+        if (refreshtoken == null || refreshtoken.RevokedAt != null || refreshtoken.ExpiresAt <= DateTime.UtcNow)
         {
             return TResponse<RefreshTokenResponseDTO>.FailResponse("Refresh token không hợp lệ!", 401);
         }
-      
-        var session =await _authSessionRepository.GetByIdAsync(refreshtoken.SessionId);
-        if (session==null || session.Status != AuthSessionStatus.Active || session.RevokedAt != null || session.ExpiresAt <= DateTime.UtcNow || session.AbsoluteExpiresAt <= DateTime.UtcNow)
+
+        var session = await _authSessionRepository.GetByIdAsync(refreshtoken.SessionId);
+        if (session == null || session.Status != AuthSessionStatus.Active || session.RevokedAt != null || session.ExpiresAt <= DateTime.UtcNow || session.AbsoluteExpiresAt <= DateTime.UtcNow)
         {
             return TResponse<RefreshTokenResponseDTO>.FailResponse("Phiên làm việc không hợp lệ!", 401);
+        }
+        if (session.TokenVersion != AuTokenVersion)
+        {
+            return TResponse<RefreshTokenResponseDTO>.FailResponse("Accesstoken token đã được sử dụng!", 401);
         }
         if (refreshtoken.UsedAt != null)
         {
@@ -239,6 +248,7 @@ Console.WriteLine(JsonSerializer.Serialize(entity, new JsonSerializerOptions
             session.Status = AuthSessionStatus.Revoked;
             session.RevokedAt = now;
             session.RevokedReason = "Refresh token reuse detected";
+            session.TokenVersion += 1;
             await _authSessionRepository.UpdateAsync(session);
             var activeTokens = await _refreshTokenRepository.GetListAsync(
                 x => x.SessionId == session.Id && x.UsedAt == null && x.RevokedAt == null);
@@ -257,7 +267,7 @@ Console.WriteLine(JsonSerializer.Serialize(entity, new JsonSerializerOptions
         }
 
         var newRefreshToken = _jwtTokenService.GenerateRefreshToken();
-        var newAccessToken = _jwtTokenService.GenerateAccessToken(await _repo.GetByIdAsync(session.UserId), (await _userRoleRepo.GetRolesByUserIdAsync(session.UserId)).Select(r => r.Code));
+        var newAccessToken = _jwtTokenService.GenerateAccessToken(await _repo.GetByIdAsync(session.UserId), (await _userRoleRepo.GetRolesByUserIdAsync(session.UserId)).Select(r => r.Code), session.TokenVersion);
         var newRefreshTokenEntity = new RefreshToken
         {
             SessionId = session.Id,
@@ -266,7 +276,7 @@ Console.WriteLine(JsonSerializer.Serialize(entity, new JsonSerializerOptions
             ExpiresAt = newRefreshToken.ExpiresAt
         };
         await _refreshTokenRepository.CreateAsync(newRefreshTokenEntity);
-         // Mark the old refresh token as used
+        // Mark the old refresh token as used
         refreshtoken.UsedAt = DateTime.UtcNow;
         refreshtoken.ReplacedById = newRefreshTokenEntity.Id;
         await _refreshTokenRepository.UpdateAsync(refreshtoken);
@@ -302,5 +312,5 @@ Console.WriteLine(JsonSerializer.Serialize(entity, new JsonSerializerOptions
 
     private static UserResponseDTO Map(User e) => new()
     { Id = e.Id, Name = e.Name, Email = e.Email, PhoneNumber = e.PhoneNumber, Address = e.Address, Avatar = e.Avatar, CreatedAt = e.CreatedAt, UpdatedAt = e.UpdatedAt };
-  
+
 }

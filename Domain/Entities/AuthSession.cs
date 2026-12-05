@@ -23,6 +23,7 @@ public class AuthSession : BaseEntity
     public DateTime LastUsedAt { get; set; } = DateTime.UtcNow;
     public DateTime ExpiresAt { get; set; }
     public DateTime AbsoluteExpiresAt { get; set; }
+    public int TokenVersion { get; set; } = 0;
     public DateTime? RevokedAt { get; set; }
     public string? RevokedReason { get; set; }
     public ICollection<RefreshToken> RefreshTokens { get; set; } = new List<RefreshToken>();

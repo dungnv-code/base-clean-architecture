@@ -1,6 +1,21 @@
 # base
 
+## Code formatting
 
+Format C# theo chuẩn .NET (dựa trên `.editorconfig`) bằng `dotnet format`:
+
+```
+# Format toàn bộ solution
+./format.ps1
+
+# Chỉ kiểm tra, không sửa file (dùng cho CI)
+./format.ps1 -Verify
+
+# Format riêng một project/file
+./format.ps1 -Path Api/Api.csproj
+```
+
+Yêu cầu .NET SDK 8 trở lên (đã tích hợp sẵn `dotnet format`).
 
 ## Getting started
 
