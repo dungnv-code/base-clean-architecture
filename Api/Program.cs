@@ -5,13 +5,13 @@ using System.Text;
 using Application.Constants;
 using Application.DTOs.EForm;
 using Application.Services;
+using Application.Settings;
 using DotNetEnv;
 using Infrastructure;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
-using Application.Settings;
-using Microsoft.AspNetCore.HttpOverrides;
 Env.Load();
 
 var builder = WebApplication.CreateBuilder(args);

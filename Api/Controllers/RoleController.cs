@@ -1,6 +1,6 @@
 
-using Application.IServices;
 using Application.DTOs.Role;
+using Application.IServices;
 using Microsoft.AspNetCore.Mvc;
 
 
@@ -22,7 +22,7 @@ public class RoleController : BaseController
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetById(Guid id) =>
         Ok(await _service.GetByIdAsync(id));
-    
+
     /// <summary>Tạo mới vai trò</summary>
     /// <param name="request">Thông tin vai trò</param>
     [HttpPost]
@@ -35,7 +35,7 @@ public class RoleController : BaseController
     [HttpPut("{id:guid}")]
     public async Task<IActionResult> Update(Guid id, [FromBody] RoleDTO request) =>
         Ok(await _service.UpdateAsync(id, request));
-    
+
     /// <summary>Xóa vai trò</summary>
     /// <param name="id">ID vai trò</param>
     /// <returns>Trả về kết quả xóa</returns>

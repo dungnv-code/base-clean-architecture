@@ -61,6 +61,8 @@ public class UserController : BaseController
     public async Task<IActionResult> RefreshToken([FromBody] RefreshTokenRequestDTO request) {
         var userAgent = HttpContext.Request.Headers.UserAgent.ToString();
         var ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
-        return Ok(await _service.RefreshTokenAsync(request, userAgent, ipAddress));
+      var tokenVersionClaim = context.Principal?
+               .FindFirst(CustomClaimTypes.TokenVersion)?.Value;
+        return Ok(await _service.RefreshTokenAsync(request, userAgent, ipAddress,AuTokenVersion));
     }
 }
