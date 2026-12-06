@@ -19,14 +19,12 @@ class RefreshTokenRepository : Repository<RefreshToken>, IRefreshTokenRepository
     Guid refreshTokenId,
     DateTime now)
     {
-    return await _dbSet
-        .Where(x =>
-            x.Id == refreshTokenId &&
-            x.UsedAt == null &&
-            x.RevokedAt == null &&
-            x.ExpiresAt > now)
-    .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.UsedAt, now));}
+        return await _dbSet
+            .Where(x =>
+                x.Id == refreshTokenId &&
+                x.UsedAt == null &&
+                x.RevokedAt == null &&
+                x.ExpiresAt > now)
+        .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.UsedAt, now));
+    }
 }
-
-
-

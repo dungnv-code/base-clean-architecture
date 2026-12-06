@@ -12,7 +12,7 @@ using Application.IServices;
 using Application.Settings;
 using Domain.Entities;
 using Microsoft.Extensions.Options;
-
+using Application.DTOs.Session;
 namespace Application.Services;
 
 public class UserService : IUserService
@@ -68,10 +68,16 @@ public class UserService : IUserService
         var error = Validate(request);
         var pwHash = HashPass.HashPassword(request.Password.Trim());
         if (error != null) return TResponse<UserResponseDTO>.FailResponse(error);
+
+        if (!Guid.TryParse(request.IdRole, out var roleId))
+        {
+            return TResponse<UserResponseDTO>.FailResponse("Mã vai trò không hợp lệ!", 400);
+        }
+
         try
         {
             var entity = new User { Name = request.Name.Trim(), Email = request.Email.Trim(), PhoneNumber = request.PhoneNumber.Trim(), Address = request.Address.Trim(), Avatar = request.Avatar.Trim(), Password = pwHash.Trim() };
-            var userRole = new UserRole { UserId = entity.Id, RoleId = Guid.Parse(request.IdRole) };
+            var userRole = new UserRole { UserId = entity.Id, RoleId = roleId };
             var newUser = await _repo.CreateAsync(entity);
             await _userRoleRepository.CreateAsync(userRole);
             return TResponse<UserResponseDTO>.SuccessResponse(Map(newUser));
@@ -189,7 +195,13 @@ public class UserService : IUserService
             return TResponse<bool>.FailResponse("Thiếu thông tin phiên đăng nhập!", 400);
         }
 
-        var existingSession = await _authSessionRepository.GetByIdAsync(Guid.Parse(SessionId));
+        if (!Guid.TryParse(SessionId, out var sessionId))
+        {
+            return TResponse<bool>
+                .FailResponse("Thông tin phiên đăng nhập không hợp lệ!", 401);
+        }
+
+        var existingSession = await _authSessionRepository.GetByIdAsync(sessionId);
         if (existingSession == null)
         {
             return TResponse<bool>.FailResponse("Phiên đăng nhập không tồn tại!", 404);
@@ -221,13 +233,17 @@ public class UserService : IUserService
         // VÌ SAO PHẢI DÙNG TRANSACTION CHO REFRESH TOKEN (token rotation)
         // ------------------------------------------------------------------
         // Một lần refresh hợp lệ ghi vào 3 nơi:
-        //   (1) AuthSession  : cập nhật LastUsedAt/ExpiresAt/TokenVersion
+        //   (1) AuthSession  : cập nhật LastUsedAt/ExpiresAt/UserAgent/IpAddress
         //   (2) RefreshToken : TẠO token mới
         //   (3) RefreshToken : đánh dấu token CŨ đã dùng + trỏ sang token mới
+        // LƯU Ý: KHÔNG tăng TokenVersion ở đây. Refresh thường xảy ra khi access token
+        // đã hết hạn, nên bump version không giết thêm token nào mà còn có thể gây 401
+        // cho các request đang dùng token cũ. Việc thu hồi hàng loạt (bump/revoke session)
+        // chỉ thực hiện ở logout, đăng nhập lại, đổi mật khẩu hoặc khi phát hiện reuse.
         // Nếu lưu rời rạc (mỗi bước một SaveChanges riêng) mà bước sau lỗi, dữ liệu
         // rơi vào trạng thái "nửa vời" (half-written):
         //   - Token mới đã tạo nhưng token cũ chưa bị vô hiệu => 2 token cùng sống.
-        //   - Session đã tăng TokenVersion nhưng token mới chưa lưu => user bị đăng xuất oan.
+        //   - Session đã cập nhật hạn dùng nhưng token mới chưa lưu => phiên và token lệch nhau.
         // => Toàn bộ các bước GHI phải nằm trong CÙNG một transaction: hoặc Commit
         //    tất cả, hoặc Rollback tất cả. Các bước ĐỌC thì không cần transaction.
         // ------------------------------------------------------------------
@@ -273,8 +289,8 @@ public class UserService : IUserService
             await _refreshTokenRepository.TryMarkAsUsedAsync(refreshtoken.Id, now);
             if (affectedRows != 1)
             {
-                var currentToken = await _refreshTokenRepository.GetByIdAsync(refreshtoken.Id);
-                if (currentToken?.UsedAt != null)
+                // var currentToken = await _refreshTokenRepository.GetByIdAsync(refreshtoken.Id);
+                if (refreshtoken?.UsedAt != null)
                 {
                     // 1. Thu hồi session
                     session.Status = AuthSessionStatus.Revoked;
@@ -331,7 +347,7 @@ public class UserService : IUserService
             // còn truy vết được cả chuỗi xoay vòng (token family) khi phát hiện reuse.
             var newRefreshToken = _jwtTokenService.GenerateRefreshToken();
 
-            // Bước 1/3: cập nhật AuthSession (hạn dùng, TokenVersion để vô hiệu access token cũ).
+            // Bước 1/3: cập nhật AuthSession (hạn dùng + thông tin thiết bị; giữ nguyên TokenVersion).
             session.LastUsedAt = DateTime.UtcNow;
             session.ExpiresAt = newRefreshToken.ExpiresAt;
             session.UserAgent = userAgent;
@@ -375,6 +391,77 @@ public class UserService : IUserService
             await _unitOfWork.RollbackAsync();
             throw;
         }
+    }
+
+    public async Task<TResponse<bool>> LogoutAllSessionAsync()
+    {
+        var now = DateTime.UtcNow;
+        var activeSessions = await _authSessionRepository.GetListAsync(x => x.Status == AuthSessionStatus.Active
+        && x.RevokedAt == null && x.ExpiresAt > now && x.AbsoluteExpiresAt > now);
+        await _unitOfWork.BeginTransactionAsync();
+        try
+        {
+            foreach (var activeSessionItem in activeSessions)
+            {
+                activeSessionItem.Status = AuthSessionStatus.Revoked;
+                activeSessionItem.RevokedAt = now;
+                activeSessionItem.TokenVersion += 1;
+                activeSessionItem.RevokedReason = "Admin revoked all sessions";
+                await _authSessionRepository.UpdateAsync(activeSessionItem);
+                var activeTokens = await _refreshTokenRepository.GetListAsync(
+                    x => x.SessionId == activeSessionItem.Id && x.UsedAt == null && x.RevokedAt == null);
+                foreach (var activeToken in activeTokens)
+                {
+                    activeToken.RevokedAt = now;
+                    activeToken.RevokedReason = "Admin revoked all sessions";
+                    await _refreshTokenRepository.UpdateAsync(activeToken);
+                }
+            }
+            await _unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            await _unitOfWork.RollbackAsync();
+            throw;
+        }
+        return TResponse<bool>.SuccessResponse(true);
+    }
+
+    public async Task<TResponse<List<SessionResponseDTO>>> GetMySessionsAsync(Guid Iduser)
+    {
+        if (!Guid.TryParse(Iduser.ToString(), out var userId))
+        {
+            return TResponse<List<SessionResponseDTO>>.FailResponse("Mã người dùng không hợp lệ!", 400);
+        }
+        var sessions = await _authSessionRepository.GetListAsync(x => x.UserId == Iduser);
+        var sessionDtos = sessions.Select(s => new SessionResponseDTO
+        {
+            Id = s.Id,
+            DeviceName = s.DeviceName,
+            UserAgent = s.UserAgent,
+            IpAddress = s.IpAddress,
+            Status = s.Status.ToString(),
+            CreatedAt = s.CreatedAt,
+            ExpiresAt = s.ExpiresAt
+        }).ToList();
+        return TResponse<List<SessionResponseDTO>>.SuccessResponse(sessionDtos);
+    }
+
+    public async Task<TResponse<List<SessionResponseDTO>>> GetAllSessionsAsync()
+    {
+        var sessions = await _authSessionRepository.GetListAsync(x => true);
+        var sessionDtos = sessions.Select(s => new SessionResponseDTO
+        {
+            Id = s.Id,
+            DeviceName = s.DeviceName,
+            UserAgent = s.UserAgent,
+            IpAddress = s.IpAddress,
+            ExpiresAt = s.ExpiresAt,
+            Status = s.Status.ToString(),
+            CreatedAt = s.CreatedAt,
+        }).ToList();
+
+        return TResponse<List<SessionResponseDTO>>.SuccessResponse(sessionDtos);
     }
 
     private static string Validate(UserBaseDTO r)

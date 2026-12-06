@@ -1,7 +1,7 @@
 {
   "format": 1,
   "restore": {
-    "D:\\.net core web api\\basebe\\Infrastructure\\Infrastructure.csproj": {}
+    "D:\\.net core web api\\basebe\\infrastructure\\Infrastructure.csproj": {}
   },
   "projects": {
     "D:\\.net core web api\\basebe\\application\\application.csproj": {
@@ -210,14 +210,14 @@
         }
       }
     },
-    "D:\\.net core web api\\basebe\\Infrastructure\\Infrastructure.csproj": {
+    "D:\\.net core web api\\basebe\\infrastructure\\Infrastructure.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "D:\\.net core web api\\basebe\\Infrastructure\\Infrastructure.csproj",
+        "projectUniqueName": "D:\\.net core web api\\basebe\\infrastructure\\Infrastructure.csproj",
         "projectName": "Infrastructure",
-        "projectPath": "D:\\.net core web api\\basebe\\Infrastructure\\Infrastructure.csproj",
+        "projectPath": "D:\\.net core web api\\basebe\\infrastructure\\Infrastructure.csproj",
         "packagesPath": "C:\\Users\\dungnv\\.nuget\\packages\\",
-        "outputPath": "D:\\.net core web api\\basebe\\Infrastructure\\obj\\",
+        "outputPath": "D:\\.net core web api\\basebe\\infrastructure\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "C:\\Users\\dungnv\\AppData\\Roaming\\NuGet\\NuGet.Config"
@@ -259,6 +259,10 @@
           "framework": "net8.0",
           "targetAlias": "net8.0",
           "dependencies": {
+            "MailKit": {
+              "target": "Package",
+              "version": "[5.0.0, )"
+            },
             "Microsoft.EntityFrameworkCore.Design": {
               "include": "Runtime, Build, Native, ContentFiles, Analyzers, BuildTransitive",
               "suppressParent": "All",

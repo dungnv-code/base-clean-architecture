@@ -42,23 +42,48 @@ public class UserController : BaseController
 
     [AllowAnonymous]
     [HttpPost("login")]
-    public async Task<IActionResult> Login([FromBody] UserLoginDTO request) {
+    public async Task<IActionResult> Login([FromBody] UserLoginDTO request)
+    {
         var userAgent = HttpContext.Request.Headers.UserAgent.ToString();
         var ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
-        return Ok(await _service.LoginAsync(request,userAgent,ipAddress));
+        return Ok(await _service.LoginAsync(request, userAgent, ipAddress));
     }
 
     [Authorize]
     [HttpPost("logout")]
-    public async Task<IActionResult> Logout([FromQuery] string SessionId) {
+    public async Task<IActionResult> Logout([FromQuery] string SessionId)
+    {
         return Ok(await _service.LogoutAsync(SessionId));
     }
 
     [AllowAnonymous]
     [HttpPost("refresh-token")]
-    public async Task<IActionResult> RefreshToken([FromBody] RefreshTokenRequestDTO request) {
+    public async Task<IActionResult> RefreshToken([FromBody] RefreshTokenRequestDTO request)
+    {
         var userAgent = HttpContext.Request.Headers.UserAgent.ToString();
         var ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
         return Ok(await _service.RefreshTokenAsync(request, userAgent, ipAddress));
     }
+
+    [Authorize("Admin")]
+    [HttpPost("LogoutAllSessions")]
+    public async Task<IActionResult> LogOutAllSesions()
+    {
+        return Ok(await _service.LogoutAllSessionAsync());
+    }
+
+    [Authorize("Admin")]
+    [HttpGet("GetAllSessions")]
+    public async Task<IActionResult> GetAllSessions()
+    {
+        return Ok(await _service.GetAllSessionsAsync());
+    }
+
+    [Authorize("User")]
+    [HttpGet("GetMySessions")]
+    public async Task<IActionResult> GetMySessions([FromQuery] Guid IdUser)
+    {
+        return Ok(await _service.GetMySessionsAsync(IdUser));
+    }
+
 }
