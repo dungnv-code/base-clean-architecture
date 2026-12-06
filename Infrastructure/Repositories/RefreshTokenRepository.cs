@@ -14,6 +14,18 @@ class RefreshTokenRepository : Repository<RefreshToken>, IRefreshTokenRepository
     {
         return await _dbSet.FirstOrDefaultAsync(x => x.TokenHash == tokenHash);
     }
+
+    public async Task<int> TryMarkAsUsedAsync(
+    Guid refreshTokenId,
+    DateTime now)
+    {
+    return await _dbSet
+        .Where(x =>
+            x.Id == refreshTokenId &&
+            x.UsedAt == null &&
+            x.RevokedAt == null &&
+            x.ExpiresAt > now)
+    .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.UsedAt, now));}
 }
 
 

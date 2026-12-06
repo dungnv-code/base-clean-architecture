@@ -55,7 +55,6 @@ public class UserLoginReponseDTO
 {
     public string AccessToken { get; set; }
     public string RefreshToken { get; set; } = string.Empty;
-    public UserResponseDTO User { get; set; }
 }
 
 public class UserQueryDTO : BaseQueryDTO

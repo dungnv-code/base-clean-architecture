@@ -1,6 +1,5 @@
 #nullable disable
 
-using Application.Common;
 using Application.DTOs.Role;
 using Application.IRepositories;
 using Domain.Entities;

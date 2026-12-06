@@ -5268,11 +5268,11 @@
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "D:\\.net core web api\\basebe\\api\\Api.csproj",
+      "projectUniqueName": "D:\\.net core web api\\basebe\\Api\\Api.csproj",
       "projectName": "Api",
-      "projectPath": "D:\\.net core web api\\basebe\\api\\Api.csproj",
+      "projectPath": "D:\\.net core web api\\basebe\\Api\\Api.csproj",
       "packagesPath": "C:\\Users\\dungnv\\.nuget\\packages\\",
-      "outputPath": "D:\\.net core web api\\basebe\\api\\obj\\",
+      "outputPath": "D:\\.net core web api\\basebe\\Api\\obj\\",
       "projectStyle": "PackageReference",
       "configFilePaths": [
         "C:\\Users\\dungnv\\AppData\\Roaming\\NuGet\\NuGet.Config"

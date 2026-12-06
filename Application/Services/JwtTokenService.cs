@@ -24,7 +24,7 @@ public class JwtTokenService : IJwtTokenService
         _credentials = new SigningCredentials(_key, SecurityAlgorithms.HmacSha256);
     }
 
-    public string GenerateAccessToken(User user, IEnumerable<string> roles, int TokenVersion)
+    public string GenerateAccessToken(User user, IEnumerable<string> roles, int TokenVersion, Guid SessionId)
     {
         ArgumentNullException.ThrowIfNull(user); // Kiểm tra user null
         ArgumentNullException.ThrowIfNull(roles); // Kiểm tra roles null
@@ -45,9 +45,8 @@ public class JwtTokenService : IJwtTokenService
         if (!string.IsNullOrWhiteSpace(user.Name))
             claims.Add(new(JwtRegisteredClaimNames.Name, user.Name)); // Claim tên user
 
-        claims.Add(
-         new Claim(CustomClaimTypes.TokenVersion, TokenVersion.ToString())
-        );
+        claims.Add(new Claim(CustomClaimTypes.SessionId, SessionId.ToString()));
+        claims.Add(new Claim(CustomClaimTypes.TokenVersion, TokenVersion.ToString()));
       
         claims.AddRange(
             roles.Where(r => !string.IsNullOrWhiteSpace(r)) // Lọc role rỗng

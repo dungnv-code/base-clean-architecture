@@ -1,4 +1,3 @@
-using Application.Constants;
 using Application.DTOs.EForm;
 using Application.DTOs.RefreshToken;
 using Application.DTOs.User;
@@ -51,11 +50,8 @@ public class UserController : BaseController
 
     [Authorize]
     [HttpPost("logout")]
-    public async Task<IActionResult> Logout([FromQuery] string deviceId) {
-        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier)
-                 ?? User.FindFirstValue(JwtRegisteredClaimNames.Sub)
-                 ?? User.FindFirstValue("sub");
-        return Ok(await _service.LogoutAsync(userId, deviceId));
+    public async Task<IActionResult> Logout([FromQuery] string SessionId) {
+        return Ok(await _service.LogoutAsync(SessionId));
     }
 
     [AllowAnonymous]
@@ -63,33 +59,6 @@ public class UserController : BaseController
     public async Task<IActionResult> RefreshToken([FromBody] RefreshTokenRequestDTO request) {
         var userAgent = HttpContext.Request.Headers.UserAgent.ToString();
         var ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
-        var auTokenVersion = GetAccessTokenVersion();
-        if (auTokenVersion == null)
-        {
-            return Ok(TResponse<RefreshTokenResponseDTO>.FailResponse("Access token không hợp lệ!", 401));
-        }
-        return Ok(await _service.RefreshTokenAsync(request, userAgent, ipAddress, auTokenVersion.Value));
-    }
-
-    private int? GetAccessTokenVersion()
-    {
-        var header = Request.Headers.Authorization.ToString();
-        var token = header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
-            ? header["Bearer ".Length..].Trim()
-            : header.Trim();
-        if (string.IsNullOrWhiteSpace(token)) return null;
-
-        try
-        {
-            var claim = new JwtSecurityTokenHandler()
-                .ReadJwtToken(token)
-                .Claims
-                .FirstOrDefault(c => c.Type == CustomClaimTypes.TokenVersion)?.Value;
-            return int.TryParse(claim, out var version) ? version : null;
-        }
-        catch
-        {
-            return null;
-        }
+        return Ok(await _service.RefreshTokenAsync(request, userAgent, ipAddress));
     }
 }

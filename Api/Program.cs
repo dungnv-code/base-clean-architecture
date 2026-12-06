@@ -12,6 +12,8 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using Application.IRepositories;
+using Domain.Entities;
 Env.Load();
 
 var builder = WebApplication.CreateBuilder(args);
@@ -46,6 +48,32 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
         o.Events = new JwtBearerEvents
         {
+            OnTokenValidated = async ctx =>
+            {
+            var sidRaw = ctx.Principal?.FindFirstValue(CustomClaimTypes.SessionId);
+            var tvRaw = ctx.Principal?.FindFirstValue(CustomClaimTypes.TokenVersion);
+
+            if (!Guid.TryParse(sidRaw, out var sessionId) || !int.TryParse(tvRaw, out var tokenVersion))
+            {
+            ctx.Fail("Invalid session claims");
+            return;
+            }
+
+            var sessionRepo = ctx.HttpContext.RequestServices
+            .GetRequiredService<IAuthSessionRepository>();
+
+            var session = await sessionRepo.GetByIdAsync(sessionId);
+
+            if (session == null
+            || session.Status != AuthSessionStatus.Active
+            || session.RevokedAt != null
+            || session.ExpiresAt <= DateTime.UtcNow
+            || session.AbsoluteExpiresAt <= DateTime.UtcNow
+            || session.TokenVersion != tokenVersion)
+            {
+            ctx.Fail("Token revoked");
+            }
+            },
             OnChallenge = ctx =>
             {
                 ctx.HandleResponse();

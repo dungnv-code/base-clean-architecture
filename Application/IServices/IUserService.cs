@@ -14,7 +14,7 @@ public interface IUserService
     Task<TResponse<UserResponseDTO>> UpdateAsync(Guid id, UserUpdateRequestDTO request);
     Task<TResponse<bool>> DeleteAsync(Guid id);
     Task<TResponse<UserLoginReponseDTO>> LoginAsync(UserLoginDTO request, String userAgent, string ipAddress);
-    Task<TResponse<bool>> LogoutAsync(string userId, string deviceId);
+    Task<TResponse<bool>> LogoutAsync(string SessionId);
 
-    Task<TResponse<RefreshTokenResponseDTO>> RefreshTokenAsync(RefreshTokenRequestDTO request, string userAgent, string ipAddress, int AuTokenVersion);
+    Task<TResponse<RefreshTokenResponseDTO>> RefreshTokenAsync(RefreshTokenRequestDTO request, string userAgent, string ipAddress);
 }
