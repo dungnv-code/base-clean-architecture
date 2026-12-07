@@ -1,7 +1,7 @@
 // Application/Interfaces/IEmailService.cs
-namespace Application.Interfaces;
+namespace Application.IRepositories;
 
-public interface IEmailService
+public interface IEmailRepository
 {
     Task SendAsync(string to, string subject, string htmlBody, CancellationToken ct = default);
 }

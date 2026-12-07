@@ -22,6 +22,8 @@ public class Repository<T> : IRepository<T> where T : BaseEntity
     public async Task<T> GetByIdAsync(Guid id)
         => await _dbSet.FindAsync(id);
 
+    public async Task<T> GetByIdAsNoTrackingAsync(Guid id)
+    => await _dbSet.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
     public async Task<List<T>> GetListAsync(
         Expression<Func<T, bool>> predicate = null,
         int skip = 0,

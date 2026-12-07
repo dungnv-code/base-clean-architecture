@@ -2,8 +2,10 @@
 
 using Application;
 using Application.IRepositories;
+using Infrastructure.Email;
 using Infrastructure.Persistence;
 using Infrastructure.Repositories;
+using Infrastructure.Settings.Email;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -30,6 +32,11 @@ public static class DependencyInjection
         services.AddScoped<IUserRoleRepository, UserRoleRepository>();
         services.AddScoped<IAuthSessionRepository, AuthSessionRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+
+        // Email
+        services.Configure<EmailSettings>(configuration.GetSection("Email"));
+        services.AddSingleton<IEmailRepository, SmtpEmailService>();
+
         // Application services
         services.AddApplication();
 

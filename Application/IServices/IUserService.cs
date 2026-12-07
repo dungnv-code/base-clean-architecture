@@ -18,6 +18,6 @@ public interface IUserService
     Task<TResponse<RefreshTokenResponseDTO>> RefreshTokenAsync(RefreshTokenRequestDTO request, string userAgent, string ipAddress);
     Task<TResponse<bool>> LogoutAllSessionAsync();
     Task<TResponse<List<SessionResponseDTO>>> GetAllSessionsAsync();
-
     Task<TResponse<List<SessionResponseDTO>>> GetMySessionsAsync(Guid IdUser);
+    Task TestSendEmailAsync(string emailTo);
 }

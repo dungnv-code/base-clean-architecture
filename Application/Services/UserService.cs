@@ -13,6 +13,7 @@ using Application.Settings;
 using Domain.Entities;
 using Microsoft.Extensions.Options;
 using Application.DTOs.Session;
+
 namespace Application.Services;
 
 public class UserService : IUserService
@@ -25,8 +26,8 @@ public class UserService : IUserService
     private readonly IRepository<UserRole> _userRoleRepository;
     private readonly JwtSettings _jwtSettings;
     private readonly IUnitOfWork _unitOfWork;
-
-    public UserService(IUserRepository repo, IUserRoleRepository userRoleRepo, IJwtTokenService jwtTokenService, IAuthSessionRepository authSessionRepository, IRefreshTokenRepository refreshTokenRepository, IRepository<UserRole> userRoleRepository, IOptions<JwtSettings> jwtSettings, IUnitOfWork unitOfWork)
+    private readonly IEmailRepository _emailService;
+    public UserService(IUserRepository repo, IUserRoleRepository userRoleRepo, IJwtTokenService jwtTokenService, IAuthSessionRepository authSessionRepository, IRefreshTokenRepository refreshTokenRepository, IRepository<UserRole> userRoleRepository, IOptions<JwtSettings> jwtSettings, IUnitOfWork unitOfWork, IEmailRepository emailRepository)
     {
         _repo = repo;
         _userRoleRepo = userRoleRepo;
@@ -36,6 +37,7 @@ public class UserService : IUserService
         _userRoleRepository = userRoleRepository;
         _jwtSettings = jwtSettings.Value;
         _unitOfWork = unitOfWork;
+        _emailService = emailRepository;
     }
 
     public async Task<TResponse<List<UserResponseDTO>>> GetListAsync(UserQueryDTO query)
@@ -53,11 +55,6 @@ public class UserService : IUserService
     public async Task<TResponse<UserResponseDTO>> GetByIdAsync(Guid id)
     {
         var entity = await _repo.GetByIdAsync(id);
-        Console.WriteLine("Entity:");
-        Console.WriteLine(JsonSerializer.Serialize(entity, new JsonSerializerOptions
-        {
-            WriteIndented = true
-        }));
         return entity == null
             ? TResponse<UserResponseDTO>.FailResponse(UserMessage.NOT_FOUND, 404)
             : TResponse<UserResponseDTO>.SuccessResponse(Map(entity));
@@ -229,31 +226,10 @@ public class UserService : IUserService
     public async Task<TResponse<RefreshTokenResponseDTO>> RefreshTokenAsync(
      RefreshTokenRequestDTO request, string userAgent, string ipAddress)
     {
-        // ------------------------------------------------------------------
-        // VÌ SAO PHẢI DÙNG TRANSACTION CHO REFRESH TOKEN (token rotation)
-        // ------------------------------------------------------------------
-        // Một lần refresh hợp lệ ghi vào 3 nơi:
-        //   (1) AuthSession  : cập nhật LastUsedAt/ExpiresAt/UserAgent/IpAddress
-        //   (2) RefreshToken : TẠO token mới
-        //   (3) RefreshToken : đánh dấu token CŨ đã dùng + trỏ sang token mới
-        // LƯU Ý: KHÔNG tăng TokenVersion ở đây. Refresh thường xảy ra khi access token
-        // đã hết hạn, nên bump version không giết thêm token nào mà còn có thể gây 401
-        // cho các request đang dùng token cũ. Việc thu hồi hàng loạt (bump/revoke session)
-        // chỉ thực hiện ở logout, đăng nhập lại, đổi mật khẩu hoặc khi phát hiện reuse.
-        // Nếu lưu rời rạc (mỗi bước một SaveChanges riêng) mà bước sau lỗi, dữ liệu
-        // rơi vào trạng thái "nửa vời" (half-written):
-        //   - Token mới đã tạo nhưng token cũ chưa bị vô hiệu => 2 token cùng sống.
-        //   - Session đã cập nhật hạn dùng nhưng token mới chưa lưu => phiên và token lệch nhau.
-        // => Toàn bộ các bước GHI phải nằm trong CÙNG một transaction: hoặc Commit
-        //    tất cả, hoặc Rollback tất cả. Các bước ĐỌC thì không cần transaction.
-        // ------------------------------------------------------------------
 
         if (string.IsNullOrWhiteSpace(request.Token))
             return TResponse<RefreshTokenResponseDTO>.FailResponse("Thiếu refresh token!", 401);
 
-        // ===== GIAI ĐOẠN 1: CHỈ ĐỌC - KHÔNG cần transaction =====
-        // Chưa ghi gì nên mở transaction ở đây là thừa; kiểm tra hợp lệ trước để
-        // tránh mở transaction cho những request chắc chắn bị từ chối.
         var tokenHash = _jwtTokenService.ComputeSha256Hash(request.Token);
         var refreshtoken = await _refreshTokenRepository.GetRefreshTokenHashAsync(tokenHash);
         if (refreshtoken == null || refreshtoken.RevokedAt != null || refreshtoken.ExpiresAt <= DateTime.UtcNow)
@@ -264,26 +240,9 @@ public class UserService : IUserService
             || session.ExpiresAt <= DateTime.UtcNow || session.AbsoluteExpiresAt <= DateTime.UtcNow)
             return TResponse<RefreshTokenResponseDTO>.FailResponse("Phiên làm việc không hợp lệ!", 401);
 
-        // LƯU Ý VỀ ĐỒNG THỜI (race condition): các bước kiểm tra trên chạy TRƯỚC
-        // transaction, nên 2 request dùng cùng một token có thể CÙNG vượt qua kiểm tra.
-        // Transaction chỉ bảo đảm nguyên tử, KHÔNG tự chặn tranh chấp. Muốn chắc chắn
-        // phải dùng optimistic concurrency (rowversion) hoặc câu UPDATE có điều kiện
-        // "WHERE UsedAt IS NULL" rồi kiểm tra số dòng bị ảnh hưởng.
-
-        // ===== GIAI ĐOẠN 2: MỞ TRANSACTION (từ đây bắt đầu ghi dữ liệu) =====
-        // Các repository bên dưới đều gọi _context.SaveChangesAsync(). Khi đã mở
-        // transaction, mỗi SaveChanges chỉ đẩy thay đổi vào transaction chứ CHƯA bền
-        // vững; chỉ khi CommitAsync() thành công thì toàn bộ mới được ghi thật vào DB.
-        // Đó là lý do UnitOfWork và các repository phải dùng CHUNG một AppDbContext
-        // scoped (cùng một connection + transaction).
         await _unitOfWork.BeginTransactionAsync();
         try
         {
-            // --- Nhánh 1: phát hiện DÙNG LẠI refresh token đã dùng ---
-            // Đây là dấu hiệu token bị đánh cắp (kẻ tấn công dùng lại token cũ).
-            // Phản ứng an toàn: thu hồi TOÀN BỘ session và các token còn sống của
-            // session đó, KHÔNG cấp token mới.
-
             var now = DateTime.UtcNow;
             var affectedRows =
             await _refreshTokenRepository.TryMarkAsUsedAsync(refreshtoken.Id, now);
@@ -327,13 +286,6 @@ public class UserService : IUserService
                .FailResponse("Refresh token không hợp lệ hoặc đã được sử dụng!", 401);
             }
 
-            // PHẢI COMMIT (không phải Rollback) trước khi trả lỗi: việc thu hồi
-            // session/token ở trên là kết quả nghiệp vụ ta MUỐN giữ lại dù request
-            // trả 401. Nếu rollback, kẻ tấn công vẫn tiếp tục dùng được token cũ.
-            // => Transaction bảo vệ tính nguyên tử của CẢ CỤM thao tác revoke,
-            //    không đồng nghĩa với "gặp lỗi là rollback hết".
-
-            // --- Nhánh 2: XOAY TOKEN (rotate) hợp lệ ---
             var user = await _repo.GetByIdAsync(session.UserId);
             if (user == null || user.IsDeleted)
             {
@@ -343,8 +295,6 @@ public class UserService : IUserService
                 return TResponse<RefreshTokenResponseDTO>.FailResponse("Người dùng không tồn tại!", 400);
             }
 
-            // Sinh cặp token mới. Refresh token mới giữ CÙNG FamilyId với token cũ để
-            // còn truy vết được cả chuỗi xoay vòng (token family) khi phát hiện reuse.
             var newRefreshToken = _jwtTokenService.GenerateRefreshToken();
 
             // Bước 1/3: cập nhật AuthSession (hạn dùng + thông tin thiết bị; giữ nguyên TokenVersion).
@@ -367,13 +317,10 @@ public class UserService : IUserService
             };
             await _refreshTokenRepository.CreateAsync(newRefreshTokenEntity);
 
-            // Bước 3/3: đánh dấu token cũ đã dùng + trỏ sang token mới (phục vụ truy vết).
             refreshtoken.UsedAt = DateTime.UtcNow;
             refreshtoken.ReplacedById = newRefreshTokenEntity.Id;
             await _refreshTokenRepository.UpdateAsync(refreshtoken);
 
-            // Commit: 3 bước trên trở thành MỘT khối nguyên tử. Chỉ tới đây token mới
-            // thực sự được ghi và token cũ mới thực sự bị vô hiệu.
             await _unitOfWork.CommitAsync();
 
             return TResponse<RefreshTokenResponseDTO>.SuccessResponse(new RefreshTokenResponseDTO
@@ -385,9 +332,6 @@ public class UserService : IUserService
         }
         catch
         {
-            // Bất kỳ lỗi nào trong khối trên (DB, mạng, logic...) đều Rollback để
-            // tránh trạng thái nửa vời. Sau đó `throw` để tầng trên (controller/
-            // middleware) xử lý và trả lỗi thống nhất cho client.
             await _unitOfWork.RollbackAsync();
             throw;
         }
@@ -462,6 +406,13 @@ public class UserService : IUserService
         }).ToList();
 
         return TResponse<List<SessionResponseDTO>>.SuccessResponse(sessionDtos);
+    }
+
+    public async Task TestSendEmailAsync(string emailTo)
+    {
+        var subject = "Test Email";
+        var htmlBody = "<h1>This is a test email</h1><p>Sent from the Base API.</p>";
+        await _emailService.SendAsync(emailTo, subject, htmlBody);
     }
 
     private static string Validate(UserBaseDTO r)

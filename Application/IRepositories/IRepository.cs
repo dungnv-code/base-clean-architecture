@@ -8,6 +8,7 @@ namespace Application.IRepositories;
 public interface IRepository<T> where T : BaseEntity
 {
     Task<T> GetByIdAsync(Guid id);
+    Task<T> GetByIdAsNoTrackingAsync(Guid id);
     Task<T> CreateAsync(T entity);
     Task<List<T>> CreateRangeAsync(List<T> entities);
     Task<T> UpdateAsync(T entity);

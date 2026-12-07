@@ -1,4 +1,5 @@
-using Application.Interfaces;
+// Infrastructure/Email/SmtpEmailService.cs
+using Application.IRepositories;
 using MailKit.Net.Smtp;
 using MailKit.Security;
 using Microsoft.Extensions.Logging;
@@ -8,7 +9,7 @@ using MimeKit;
 
 namespace Infrastructure.Email;
 
-public class SmtpEmailService : IEmailService
+public class SmtpEmailService : IEmailRepository
 {
     private readonly EmailSettings _settings;
     private readonly ILogger<SmtpEmailService> _logger;
@@ -27,16 +28,21 @@ public class SmtpEmailService : IEmailService
         message.Subject = subject;
         message.Body = new BodyBuilder { HtmlBody = htmlBody }.ToMessageBody();
 
-        using var client = new SmtpClient();
+        using var client = new SmtpClient
+        {
+            Timeout = _settings.Timeout
+        };
+
         try
         {
-            var secure = _settings.UseStartTls
-                ? SecureSocketOptions.StartTls
-                : SecureSocketOptions.SslOnConnect;
+            var secure = ResolveSecureSocketOptions();
 
             await client.ConnectAsync(_settings.Host, _settings.Port, secure, ct);
-            await client.AuthenticateAsync(_settings.Username, _settings.Password, ct);
-            await client.SendAsync(message, ct);
+
+            if (!string.IsNullOrWhiteSpace(_settings.Username))
+                await client.AuthenticateAsync(_settings.Username, _settings.Password, ct);
+
+            await client.SendAsync(new SmtpSendRequest(message), ct);
             await client.DisconnectAsync(true, ct);
         }
         catch (Exception ex)
@@ -44,5 +50,16 @@ public class SmtpEmailService : IEmailService
             _logger.LogError(ex, "Gửi email tới {To} thất bại", to);
             throw;
         }
+    }
+
+    private SecureSocketOptions ResolveSecureSocketOptions()
+    {
+        if (_settings.Port == 465)
+            return SecureSocketOptions.SslOnConnect;
+
+        if (_settings.UseStartTls)
+            return SecureSocketOptions.StartTls;
+
+        return SecureSocketOptions.None;
     }
 }

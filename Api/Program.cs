@@ -18,6 +18,7 @@ Env.Load();
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Configuration["Jwt:Secret"] = Environment.GetEnvironmentVariable("JWT_SECRET_KEY");
+builder.Configuration["Email:Password"] = Environment.GetEnvironmentVariable("EMAIL_PASSWORD");
 
 builder.Services.Configure<JwtSettings>(
     builder.Configuration.GetSection("JwtSettings")
@@ -50,29 +51,29 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         {
             OnTokenValidated = async ctx =>
             {
-            var sidRaw = ctx.Principal?.FindFirstValue(CustomClaimTypes.SessionId);
-            var tvRaw = ctx.Principal?.FindFirstValue(CustomClaimTypes.TokenVersion);
+                var sidRaw = ctx.Principal?.FindFirstValue(CustomClaimTypes.SessionId);
+                var tvRaw = ctx.Principal?.FindFirstValue(CustomClaimTypes.TokenVersion);
 
-            if (!Guid.TryParse(sidRaw, out var sessionId) || !int.TryParse(tvRaw, out var tokenVersion))
-            {
-            ctx.Fail("Invalid session claims");
-            return;
-            }
+                if (!Guid.TryParse(sidRaw, out var sessionId) || !int.TryParse(tvRaw, out var tokenVersion))
+                {
+                    ctx.Fail("Invalid session claims");
+                    return;
+                }
 
-            var sessionRepo = ctx.HttpContext.RequestServices
-            .GetRequiredService<IAuthSessionRepository>();
+                var sessionRepo = ctx.HttpContext.RequestServices
+                .GetRequiredService<IAuthSessionRepository>();
 
-            var session = await sessionRepo.GetByIdAsync(sessionId);
+                var session = await sessionRepo.GetByIdAsNoTrackingAsync(sessionId);
 
-            if (session == null
-            || session.Status != AuthSessionStatus.Active
-            || session.RevokedAt != null
-            || session.ExpiresAt <= DateTime.UtcNow
-            || session.AbsoluteExpiresAt <= DateTime.UtcNow
-            || session.TokenVersion != tokenVersion)
-            {
-            ctx.Fail("Token revoked");
-            }
+                if (session == null
+                || session.Status != AuthSessionStatus.Active
+                || session.RevokedAt != null
+                || session.ExpiresAt <= DateTime.UtcNow
+                || session.AbsoluteExpiresAt <= DateTime.UtcNow
+                || session.TokenVersion != tokenVersion)
+                {
+                    ctx.Fail("Token revoked");
+                }
             },
             OnChallenge = ctx =>
             {

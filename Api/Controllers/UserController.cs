@@ -1,12 +1,11 @@
-using Application.DTOs.EForm;
+
 using Application.DTOs.RefreshToken;
 using Application.DTOs.User;
 using Application.IServices;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
-
+using Application.Constants;
 namespace Api.Controllers;
 
 /// <summary>Quản lý Người dùng</summary>
@@ -51,9 +50,10 @@ public class UserController : BaseController
 
     [Authorize]
     [HttpPost("logout")]
-    public async Task<IActionResult> Logout([FromQuery] string SessionId)
+    public async Task<IActionResult> Logout()
     {
-        return Ok(await _service.LogoutAsync(SessionId));
+        var sidRaw = User.FindFirstValue(CustomClaimTypes.SessionId);
+        return Ok(await _service.LogoutAsync(sidRaw));
     }
 
     [AllowAnonymous]
@@ -65,25 +65,33 @@ public class UserController : BaseController
         return Ok(await _service.RefreshTokenAsync(request, userAgent, ipAddress));
     }
 
-    [Authorize("Admin")]
+    [Authorize]
     [HttpPost("LogoutAllSessions")]
     public async Task<IActionResult> LogOutAllSesions()
     {
         return Ok(await _service.LogoutAllSessionAsync());
     }
 
-    [Authorize("Admin")]
+    [Authorize]
     [HttpGet("GetAllSessions")]
     public async Task<IActionResult> GetAllSessions()
     {
         return Ok(await _service.GetAllSessionsAsync());
     }
 
-    [Authorize("User")]
+    [Authorize]
     [HttpGet("GetMySessions")]
     public async Task<IActionResult> GetMySessions([FromQuery] Guid IdUser)
     {
         return Ok(await _service.GetMySessionsAsync(IdUser));
+    }
+
+    [AllowAnonymous]
+    [HttpPost("TestSendEmail")]
+    public async Task<IActionResult> TestSendEmail([FromQuery] string emailTo)
+    {
+        await _service.TestSendEmailAsync(emailTo);
+        return Ok();
     }
 
 }

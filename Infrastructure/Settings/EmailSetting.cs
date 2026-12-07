@@ -10,4 +10,5 @@ public class EmailSettings
     public string FromName { get; set; } = string.Empty;
     public string FromAddress { get; set; } = string.Empty;
     public bool UseStartTls { get; set; } = true;
+    public int Timeout { get; set; } = 30000;
 }
