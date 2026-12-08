@@ -52,9 +52,15 @@ public static class DependencyInjection
                 options.ConnectRetry = 3;
                 options.ConnectTimeout = 5000;
                 options.KeepAlive = 60;
+                options.ClientName = "basebe-api";
                 return ConnectionMultiplexer.Connect(options);
             });
             services.AddSingleton<IRedisService, RedisService>();
+        }
+        else
+        {
+            // Chưa cấu hình Redis -> dùng no-op để inject IRedisService vẫn chạy bình thường.
+            services.AddSingleton<IRedisService, NullRedisService>();
         }
 
         // Application services

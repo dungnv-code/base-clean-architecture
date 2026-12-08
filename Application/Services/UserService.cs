@@ -28,7 +28,9 @@ public class UserService : IUserService
     private readonly IUnitOfWork _unitOfWork;
     private readonly IEmailRepository _emailService;
     private readonly ILogger<UserService> _logger;
-    public UserService(IUserRepository repo, IUserRoleRepository userRoleRepo, IRepository<Role> roleRepository, IJwtTokenService jwtTokenService, IAuthSessionRepository authSessionRepository, IRefreshTokenRepository refreshTokenRepository, IRepository<UserRole> userRoleRepository, IOptions<JwtSettings> jwtSettings, IUnitOfWork unitOfWork, IEmailRepository emailRepository, ILogger<UserService> logger)
+    private readonly IRedisService _redis;
+
+    public UserService(IUserRepository repo, IUserRoleRepository userRoleRepo, IRepository<Role> roleRepository, IJwtTokenService jwtTokenService, IAuthSessionRepository authSessionRepository, IRefreshTokenRepository refreshTokenRepository, IRepository<UserRole> userRoleRepository, IOptions<JwtSettings> jwtSettings, IUnitOfWork unitOfWork, IEmailRepository emailRepository, ILogger<UserService> logger, IRedisService redis)
     {
         _repo = repo;
         _userRoleRepo = userRoleRepo;
@@ -41,6 +43,8 @@ public class UserService : IUserService
         _unitOfWork = unitOfWork;
         _emailService = emailRepository;
         _logger = logger;
+        _redis = redis;
+
     }
 
     public async Task<TResponse<List<UserResponseDTO>>> GetListAsync(UserQueryDTO query)
@@ -61,10 +65,18 @@ public class UserService : IUserService
 
     public async Task<TResponse<UserResponseDTO>> GetByIdAsync(Guid id)
     {
-        var entity = await _repo.GetByIdAsNoTrackingAsync(id);
-        return entity == null
-            ? TResponse<UserResponseDTO>.FailResponse(UserMessage.NOT_FOUND, 404)
-            : TResponse<UserResponseDTO>.SuccessResponse(Map(entity));
+        var dto = await _redis.GetOrSetAsync(
+            CacheKeys.User(id),
+            async () =>
+            {
+                var e = await _repo.GetByIdAsNoTrackingAsync(id);
+                return e is null ? null : Map(e);
+            },
+            TimeSpan.FromMinutes(10)
+        );
+
+        return dto is null ? TResponse<UserResponseDTO>.FailResponse(UserMessage.NOT_FOUND, 404)
+        : TResponse<UserResponseDTO>.SuccessResponse(dto);
     }
 
     public async Task<TResponse<UserResponseDTO>> CreateAsync(UserRequestDTO request)

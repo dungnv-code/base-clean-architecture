@@ -1,7 +1,7 @@
 {
   "format": 1,
   "restore": {
-    "D:\\.net core web api\\basebe\\Infrastructure\\Infrastructure.csproj": {}
+    "D:\\.net core web api\\basebe\\infrastructure\\infrastructure.csproj": {}
   },
   "projects": {
     "D:\\.net core web api\\basebe\\application\\application.csproj": {
@@ -214,14 +214,14 @@
         }
       }
     },
-    "D:\\.net core web api\\basebe\\Infrastructure\\Infrastructure.csproj": {
+    "D:\\.net core web api\\basebe\\infrastructure\\infrastructure.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "D:\\.net core web api\\basebe\\Infrastructure\\Infrastructure.csproj",
-        "projectName": "Infrastructure",
-        "projectPath": "D:\\.net core web api\\basebe\\Infrastructure\\Infrastructure.csproj",
+        "projectUniqueName": "D:\\.net core web api\\basebe\\infrastructure\\infrastructure.csproj",
+        "projectName": "infrastructure",
+        "projectPath": "D:\\.net core web api\\basebe\\infrastructure\\infrastructure.csproj",
         "packagesPath": "C:\\Users\\dungnv\\.nuget\\packages\\",
-        "outputPath": "D:\\.net core web api\\basebe\\Infrastructure\\obj\\",
+        "outputPath": "D:\\.net core web api\\basebe\\infrastructure\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "C:\\Users\\dungnv\\AppData\\Roaming\\NuGet\\NuGet.Config"

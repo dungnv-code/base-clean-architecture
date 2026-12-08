@@ -33,6 +33,10 @@ msbuild.log
 msbuild.err
 msbuild.wrn
 
+# SonarQube
+.scannerwork/
+.sonarqube/
+
 # Visual Studio 2015
 .vs/
 **/Logs

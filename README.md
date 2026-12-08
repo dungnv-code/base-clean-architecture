@@ -17,6 +17,34 @@ Format C# theo chuẩn .NET (dựa trên `.editorconfig`) bằng `dotnet format`
 
 Yêu cầu .NET SDK 8 trở lên (đã tích hợp sẵn `dotnet format`).
 
+## Code analysis (SonarCloud)
+
+Phân tích chất lượng code bằng **SonarCloud** (SaaS, không cần chạy server local — nhẹ hơn nhiều so với SonarQube self-hosted).
+
+### 1. Chuẩn bị trên SonarCloud
+
+1. Đăng nhập https://sonarcloud.io bằng tài khoản GitHub/GitLab.
+2. Tạo **Organization** (ghi lại `org-key`).
+3. Tạo **Project** (ghi lại `project key`), rồi vào **My Account → Security** tạo **token**.
+
+Cập nhật `sonar.organization` và `sonar.projectKey` trong `sonar-project.properties` cho khớp.
+
+### 2. Chạy phân tích
+
+Yêu cầu JRE 17+ (ví dụ `winget install EclipseAdoptium.Temurin.17.JRE`). Lần đầu script sẽ tự cài `dotnet-sonarscanner`.
+
+```
+# Truyền tham số trực tiếp
+./sonar.ps1 -Token "<your-token>" -Organization "<org-key>"
+
+# Hoặc dùng biến môi trường
+$env:SONAR_TOKEN = "<your-token>"
+$env:SONAR_ORGANIZATION = "<org-key>"
+./sonar.ps1
+```
+
+Có thể tùy chỉnh `-HostUrl`, `-ProjectKey`, `-Solution`. Cấu hình loại trừ nằm trong `sonar-project.properties`.
+
 ## Getting started
 
 To make it easy for you to get started with GitLab, here's a list of recommended next steps.
