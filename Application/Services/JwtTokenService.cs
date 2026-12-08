@@ -39,15 +39,15 @@ public class JwtTokenService : IJwtTokenService
                 new DateTimeOffset(now).ToUnixTimeSeconds().ToString(), ClaimValueTypes.Integer64)
         };
 
-        if (!string.IsNullOrWhiteSpace(user.Email))
-            claims.Add(new(JwtRegisteredClaimNames.Email, user.Email)); // Claim email
+        // if (!string.IsNullOrWhiteSpace(user.Email))
+        //     claims.Add(new(JwtRegisteredClaimNames.Email, user.Email)); // Claim email
 
-        if (!string.IsNullOrWhiteSpace(user.Name))
-            claims.Add(new(JwtRegisteredClaimNames.Name, user.Name)); // Claim tên user
+        // if (!string.IsNullOrWhiteSpace(user.Name))
+        //     claims.Add(new(JwtRegisteredClaimNames.Name, user.Name)); // Claim tên user
 
         claims.Add(new Claim(CustomClaimTypes.SessionId, SessionId.ToString()));
         claims.Add(new Claim(CustomClaimTypes.TokenVersion, TokenVersion.ToString()));
-      
+
         claims.AddRange(
             roles.Where(r => !string.IsNullOrWhiteSpace(r)) // Lọc role rỗng
                  .Distinct(StringComparer.OrdinalIgnoreCase) // Loại trùng

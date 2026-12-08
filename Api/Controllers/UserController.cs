@@ -81,9 +81,18 @@ public class UserController : BaseController
 
     [Authorize]
     [HttpGet("GetMySessions")]
-    public async Task<IActionResult> GetMySessions([FromQuery] Guid IdUser)
+    public async Task<IActionResult> GetMySessions()
     {
-        return Ok(await _service.GetMySessionsAsync(IdUser));
+        var userIdRaw = User.FindFirstValue(CustomClaimTypes.UserId);
+        return Ok(await _service.GetMySessionsAsync(userIdRaw));
+    }
+
+    [Authorize]
+    [HttpPost("RevokeSession")]
+    public async Task<IActionResult> RevokeSession([FromQuery] Guid IdSession)
+    {
+        var IdUser = User.FindFirstValue(CustomClaimTypes.UserId);
+        return Ok(await _service.RevokeSessionAsync(IdSession, IdUser));
     }
 
     [AllowAnonymous]

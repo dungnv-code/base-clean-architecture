@@ -2,6 +2,7 @@
 
 using Application;
 using Application.IRepositories;
+using Application.Services;
 using Infrastructure.Email;
 using Infrastructure.Persistence;
 using Infrastructure.Repositories;
@@ -9,6 +10,7 @@ using Infrastructure.Settings.Email;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using StackExchange.Redis;
 
 namespace Infrastructure;
 
@@ -36,6 +38,24 @@ public static class DependencyInjection
         // Email
         services.Configure<EmailSettings>(configuration.GetSection("Email"));
         services.AddSingleton<IEmailRepository, SmtpEmailService>();
+
+        // Redis (cache) - bỏ qua nếu chưa cấu hình connection string
+        var redisConnection = configuration.GetConnectionString("Redis")
+            ?? configuration["Redis:Connection"];
+
+        if (!string.IsNullOrWhiteSpace(redisConnection))
+        {
+            services.AddSingleton<IConnectionMultiplexer>(_ =>
+            {
+                var options = ConfigurationOptions.Parse(redisConnection);
+                options.AbortOnConnectFail = false;
+                options.ConnectRetry = 3;
+                options.ConnectTimeout = 5000;
+                options.KeepAlive = 60;
+                return ConnectionMultiplexer.Connect(options);
+            });
+            services.AddSingleton<IRedisService, RedisService>();
+        }
 
         // Application services
         services.AddApplication();

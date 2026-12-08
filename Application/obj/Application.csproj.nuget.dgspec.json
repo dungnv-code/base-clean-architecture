@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "D:\\.net core web api\\basebe\\application\\application.csproj": {}
+    "D:\\.net core web api\\basebe\\Application\\Application.csproj": {}
   },
   "projects": {
-    "D:\\.net core web api\\basebe\\application\\application.csproj": {
+    "D:\\.net core web api\\basebe\\Application\\Application.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "D:\\.net core web api\\basebe\\application\\application.csproj",
-        "projectName": "application",
-        "projectPath": "D:\\.net core web api\\basebe\\application\\application.csproj",
+        "projectUniqueName": "D:\\.net core web api\\basebe\\Application\\Application.csproj",
+        "projectName": "Application",
+        "projectPath": "D:\\.net core web api\\basebe\\Application\\Application.csproj",
         "packagesPath": "C:\\Users\\dungnv\\.nuget\\packages\\",
-        "outputPath": "D:\\.net core web api\\basebe\\application\\obj\\",
+        "outputPath": "D:\\.net core web api\\basebe\\Application\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "C:\\Users\\dungnv\\AppData\\Roaming\\NuGet\\NuGet.Config"
@@ -53,6 +53,10 @@
             "Microsoft.Extensions.Identity.Core": {
               "target": "Package",
               "version": "[10.0.12, )"
+            },
+            "StackExchange.Redis": {
+              "target": "Package",
+              "version": "[3.5.0, )"
             },
             "UAParser": {
               "target": "Package",

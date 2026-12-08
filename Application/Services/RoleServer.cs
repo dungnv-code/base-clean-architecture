@@ -1,7 +1,11 @@
+using System.Linq.Expressions;
+using Application.DTOs.Common;
+using Application.DTOs.EForm;
 using Application.DTOs.Role;
 using Application.IRepositories;
 using Application.IServices;
 using Domain.Entities;
+
 
 namespace Application.Services;
 
@@ -13,12 +17,21 @@ public class RoleService : IRoleService
         _repository = repository;
     }
 
-    public async Task<Role> GetByIdAsync(Guid id)
+    public async Task<TResponse<RoleDTOResponse>> GetByIdAsync(Guid id)
     {
-        return await _repository.GetByIdAsync(id);
+        var detailRole = await _repository.GetByIdAsync(id);
+        if (detailRole == null)
+        {
+            return TResponse<RoleDTOResponse>.FailResponse("Không tìm thấy role", 400);
+        }
+        return TResponse<RoleDTOResponse>.SuccessResponse(new RoleDTOResponse
+        {
+            Name = detailRole.Name,
+            Code = detailRole.Code
+        });
     }
 
-    public async Task<Role> CreateAsync(RoleDTO request)
+    public async Task<TResponse<RoleDTOResponse>> CreateAsync(RoleDTO request)
     {
         if (string.IsNullOrEmpty(request.Name) || string.IsNullOrEmpty(request.Code))
         {
@@ -31,10 +44,15 @@ public class RoleService : IRoleService
             Code = request.Code.Trim()
         };
 
-        return await _repository.CreateAsync(role);
+        var newrole = await _repository.CreateAsync(role);
+        return TResponse<RoleDTOResponse>.SuccessResponse(new RoleDTOResponse
+        {
+            Name = newrole.Name,
+            Code = newrole.Code
+        });
     }
 
-    public async Task<Role> UpdateAsync(Guid id, RoleDTO request)
+    public async Task<TResponse<RoleDTOResponse>> UpdateAsync(Guid id, RoleDTO request)
     {
         if (string.IsNullOrWhiteSpace(request.Name) || string.IsNullOrWhiteSpace(request.Code))
         {
@@ -49,24 +67,42 @@ public class RoleService : IRoleService
 
         existingRole.Name = request.Name.Trim();
         existingRole.Code = request.Code.Trim();
-        return await _repository.UpdateAsync(existingRole);
+        var RoleUpdate = await _repository.UpdateAsync(existingRole);
+        return TResponse<RoleDTOResponse>.SuccessResponse(new RoleDTOResponse
+        {
+            Name = RoleUpdate.Name,
+            Code = RoleUpdate.Code
+        });
     }
 
-    public async Task<List<Role>> GetListAsync(RoleQueryDTO query)
+    public async Task<TResponse<List<RoleDTOResponse>>> GetListAsync(RoleQueryDTO query)
     {
+        Expression<Func<Role, bool>> predicate = r =>
+            (string.IsNullOrWhiteSpace(query.Name) || r.Name.Contains(query.Name)) &&
+            (string.IsNullOrWhiteSpace(query.Code) || r.Code.Contains(query.Code));
+
         var roles = await _repository.GetListAsync(
-            predicate: r => (string.IsNullOrWhiteSpace(query.Name) || r.Name.Contains(query.Name)) &&
-                            (string.IsNullOrWhiteSpace(query.Code) || r.Code.Contains(query.Code)),
-            skip: (query.Page - 1) * query.PageSize,
-            take: query.PageSize,
-             orderBy: "CreatedAt",
-            descending: true
+        predicate: predicate,
+        skip: (query.Page - 1) * query.PageSize,
+        take: query.PageSize,
+         orderBy: "CreatedAt",
+        descending: true
         );
 
-        return roles;
+        var total = await _repository.CountAsync(predicate);
+
+        var roleDTO = roles.Select(x => new RoleDTOResponse
+        {
+            Code = x.Code,
+            Name = x.Name
+        }).ToList();
+
+        return TResponse<List<RoleDTOResponse>>.SuccessResponse(
+            roleDTO,
+            metaData: new MetaDataDTO { Page = query.Page, PageSize = query.PageSize, Total = total });
     }
 
-    public async Task<bool> DeleteAsync(Guid id)
+    public async Task<TResponse<bool>> DeleteAsync(Guid id)
     {
         var role = await _repository.GetByIdAsync(id);
         if (role == null)
@@ -74,6 +110,7 @@ public class RoleService : IRoleService
             throw new KeyNotFoundException($"Role with ID {id} not found.");
         }
 
-        return await _repository.DeleteAsync(id);
+        await _repository.DeleteAsync(id);
+        return TResponse<bool>.SuccessResponse(true);
     }
 }

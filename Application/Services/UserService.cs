@@ -1,6 +1,5 @@
 #nullable disable
 
-using System.Text.Json;
 using Application.Constants;
 using Application.DTOs.Common;
 using Application.DTOs.EForm;
@@ -11,9 +10,9 @@ using Application.IRepositories;
 using Application.IServices;
 using Application.Settings;
 using Domain.Entities;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Application.DTOs.Session;
-
 namespace Application.Services;
 
 public class UserService : IUserService
@@ -24,10 +23,12 @@ public class UserService : IUserService
     private readonly IAuthSessionRepository _authSessionRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IRepository<UserRole> _userRoleRepository;
+    private readonly IRepository<Role> _roleRepository;
     private readonly JwtSettings _jwtSettings;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IEmailRepository _emailService;
-    public UserService(IUserRepository repo, IUserRoleRepository userRoleRepo, IJwtTokenService jwtTokenService, IAuthSessionRepository authSessionRepository, IRefreshTokenRepository refreshTokenRepository, IRepository<UserRole> userRoleRepository, IOptions<JwtSettings> jwtSettings, IUnitOfWork unitOfWork, IEmailRepository emailRepository)
+    private readonly ILogger<UserService> _logger;
+    public UserService(IUserRepository repo, IUserRoleRepository userRoleRepo, IRepository<Role> roleRepository, IJwtTokenService jwtTokenService, IAuthSessionRepository authSessionRepository, IRefreshTokenRepository refreshTokenRepository, IRepository<UserRole> userRoleRepository, IOptions<JwtSettings> jwtSettings, IUnitOfWork unitOfWork, IEmailRepository emailRepository, ILogger<UserService> logger)
     {
         _repo = repo;
         _userRoleRepo = userRoleRepo;
@@ -35,9 +36,11 @@ public class UserService : IUserService
         _authSessionRepository = authSessionRepository;
         _refreshTokenRepository = refreshTokenRepository;
         _userRoleRepository = userRoleRepository;
+        _roleRepository = roleRepository;
         _jwtSettings = jwtSettings.Value;
         _unitOfWork = unitOfWork;
         _emailService = emailRepository;
+        _logger = logger;
     }
 
     public async Task<TResponse<List<UserResponseDTO>>> GetListAsync(UserQueryDTO query)
@@ -49,12 +52,16 @@ public class UserService : IUserService
                 result.Items.Select(Map).ToList(),
                 metaData: new MetaDataDTO { Page = query.Page, PageSize = query.PageSize, Total = result.Total });
         }
-        catch { return TResponse<List<UserResponseDTO>>.FailResponse(CommonMessage.INTERNAL_SERVER_ERROR, 500); }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Lấy danh sách người dùng thất bại");
+            return TResponse<List<UserResponseDTO>>.FailResponse(CommonMessage.INTERNAL_SERVER_ERROR, 500);
+        }
     }
 
     public async Task<TResponse<UserResponseDTO>> GetByIdAsync(Guid id)
     {
-        var entity = await _repo.GetByIdAsync(id);
+        var entity = await _repo.GetByIdAsNoTrackingAsync(id);
         return entity == null
             ? TResponse<UserResponseDTO>.FailResponse(UserMessage.NOT_FOUND, 404)
             : TResponse<UserResponseDTO>.SuccessResponse(Map(entity));
@@ -63,6 +70,17 @@ public class UserService : IUserService
     public async Task<TResponse<UserResponseDTO>> CreateAsync(UserRequestDTO request)
     {
         var error = Validate(request);
+        if (!string.IsNullOrWhiteSpace(request.Password))
+        {
+            if (request.Password.Length < 6)
+            {
+                return TResponse<UserResponseDTO>.FailResponse("Mật khẩu phải có ít nhất 6 ký tự!", 400);
+            }
+        }
+        else
+        {
+            return TResponse<UserResponseDTO>.FailResponse("Thiếu mật khẩu!", 400);
+        }
         var pwHash = HashPass.HashPassword(request.Password.Trim());
         if (error != null) return TResponse<UserResponseDTO>.FailResponse(error);
 
@@ -70,16 +88,27 @@ public class UserService : IUserService
         {
             return TResponse<UserResponseDTO>.FailResponse("Mã vai trò không hợp lệ!", 400);
         }
-
+        var exitsRoleUser = await _roleRepository.GetByIdAsNoTrackingAsync(roleId);
+        if (exitsRoleUser == null)
+        {
+            return TResponse<UserResponseDTO>.FailResponse("Vai trò không tồn tại!", 404);
+        }
+        await _unitOfWork.BeginTransactionAsync();
         try
         {
             var entity = new User { Name = request.Name.Trim(), Email = request.Email.Trim(), PhoneNumber = request.PhoneNumber.Trim(), Address = request.Address.Trim(), Avatar = request.Avatar.Trim(), Password = pwHash.Trim() };
             var userRole = new UserRole { UserId = entity.Id, RoleId = roleId };
             var newUser = await _repo.CreateAsync(entity);
             await _userRoleRepository.CreateAsync(userRole);
+            await _unitOfWork.CommitAsync();
             return TResponse<UserResponseDTO>.SuccessResponse(Map(newUser));
         }
-        catch { return TResponse<UserResponseDTO>.FailResponse(CommonMessage.INTERNAL_SERVER_ERROR, 500); }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Tạo người dùng thất bại, email: {Email}", request.Email);
+            await _unitOfWork.RollbackAsync();
+            return TResponse<UserResponseDTO>.FailResponse(CommonMessage.INTERNAL_SERVER_ERROR, 500);
+        }
     }
 
     public async Task<TResponse<UserResponseDTO>> UpdateAsync(Guid id, UserUpdateRequestDTO request)
@@ -88,6 +117,7 @@ public class UserService : IUserService
         if (error != null) return TResponse<UserResponseDTO>.FailResponse(error);
         var entity = await _repo.GetByIdAsync(id);
         if (entity == null) return TResponse<UserResponseDTO>.FailResponse(UserMessage.NOT_FOUND, 404);
+        await _unitOfWork.BeginTransactionAsync();
         try
         {
             entity.Name = request.Name.Trim();
@@ -95,9 +125,16 @@ public class UserService : IUserService
             entity.PhoneNumber = request.PhoneNumber.Trim();
             entity.Address = request.Address.Trim();
             entity.Avatar = request.Avatar.Trim();
-            return TResponse<UserResponseDTO>.SuccessResponse(Map(await _repo.UpdateAsync(entity)));
+            var userDTO = Map(await _repo.UpdateAsync(entity));
+            await _unitOfWork.CommitAsync();
+            return TResponse<UserResponseDTO>.SuccessResponse(userDTO);
         }
-        catch { return TResponse<UserResponseDTO>.FailResponse(CommonMessage.INTERNAL_SERVER_ERROR, 500); }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Cập nhật người dùng thất bại, id: {UserId}", id);
+            await _unitOfWork.RollbackAsync();
+            return TResponse<UserResponseDTO>.FailResponse(CommonMessage.INTERNAL_SERVER_ERROR, 500);
+        }
     }
 
     public async Task<TResponse<bool>> DeleteAsync(Guid id)
@@ -110,12 +147,12 @@ public class UserService : IUserService
     {
         if (string.IsNullOrWhiteSpace(request.Email))
         {
-            return TResponse<UserLoginReponseDTO>.FailResponse(UserMessage.NOT_FOUND, 400);
+            return TResponse<UserLoginReponseDTO>.FailResponse(UserMessage.NOT_FOUND, 401);
         }
 
         if (string.IsNullOrWhiteSpace(request.Password))
         {
-            return TResponse<UserLoginReponseDTO>.FailResponse("Thiếu mật khẩu!", 400);
+            return TResponse<UserLoginReponseDTO>.FailResponse("Thiếu mật khẩu!", 401);
         }
 
         var User = await _repo.GetByEmailAsync(request.Email);
@@ -248,17 +285,15 @@ public class UserService : IUserService
             await _refreshTokenRepository.TryMarkAsUsedAsync(refreshtoken.Id, now);
             if (affectedRows != 1)
             {
-                // var currentToken = await _refreshTokenRepository.GetByIdAsync(refreshtoken.Id);
-                if (refreshtoken?.UsedAt != null)
+                var currentRefreshToken = await _refreshTokenRepository.GetByIdAsNoTrackingAsync(refreshtoken.Id);
+                if (currentRefreshToken?.UsedAt != null)
                 {
-                    // 1. Thu hồi session
                     session.Status = AuthSessionStatus.Revoked;
                     session.RevokedAt = now;
                     session.RevokedReason = "Refresh token reuse detected";
 
                     await _authSessionRepository.UpdateAsync(session);
 
-                    // 2. Thu hồi các refresh token còn hiệu lực
                     var activeTokens = await _refreshTokenRepository.GetListAsync(
                         x => x.SessionId == session.Id
                              && x.UsedAt == null
@@ -272,7 +307,6 @@ public class UserService : IUserService
                         await _refreshTokenRepository.UpdateAsync(activeToken);
                     }
 
-                    // 3. Commit để lưu trạng thái thu hồi
                     await _unitOfWork.CommitAsync();
 
                     return TResponse<RefreshTokenResponseDTO>
@@ -289,15 +323,12 @@ public class UserService : IUserService
             var user = await _repo.GetByIdAsync(session.UserId);
             if (user == null || user.IsDeleted)
             {
-                // Tới đây chưa ghi gì trong transaction; rollback để đóng transaction
-                // sạch sẽ (giải phóng connection) và không để transaction bị treo.
                 await _unitOfWork.RollbackAsync();
                 return TResponse<RefreshTokenResponseDTO>.FailResponse("Người dùng không tồn tại!", 400);
             }
 
             var newRefreshToken = _jwtTokenService.GenerateRefreshToken();
 
-            // Bước 1/3: cập nhật AuthSession (hạn dùng + thông tin thiết bị; giữ nguyên TokenVersion).
             session.LastUsedAt = DateTime.UtcNow;
             session.ExpiresAt = newRefreshToken.ExpiresAt;
             session.UserAgent = userAgent;
@@ -307,7 +338,6 @@ public class UserService : IUserService
             var roles = (await _userRoleRepo.GetRolesByUserIdAsync(session.UserId)).Select(r => r.Code);
             var newAccessToken = _jwtTokenService.GenerateAccessToken(user, roles, session.TokenVersion, session.Id);
 
-            // Bước 2/3: tạo RefreshToken mới.
             var newRefreshTokenEntity = new RefreshToken
             {
                 SessionId = session.Id,
@@ -330,8 +360,9 @@ public class UserService : IUserService
                 ExpiresAt = newRefreshToken.ExpiresAt
             });
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogError(ex, "Làm mới refresh token thất bại, sessionId: {SessionId}", session.Id);
             await _unitOfWork.RollbackAsync();
             throw;
         }
@@ -340,44 +371,35 @@ public class UserService : IUserService
     public async Task<TResponse<bool>> LogoutAllSessionAsync()
     {
         var now = DateTime.UtcNow;
-        var activeSessions = await _authSessionRepository.GetListAsync(x => x.Status == AuthSessionStatus.Active
-        && x.RevokedAt == null && x.ExpiresAt > now && x.AbsoluteExpiresAt > now);
+
         await _unitOfWork.BeginTransactionAsync();
         try
         {
-            foreach (var activeSessionItem in activeSessions)
+            var row = await _authSessionRepository.RevokeActiveSessionsAsync(now);
+            if (row == 0)
             {
-                activeSessionItem.Status = AuthSessionStatus.Revoked;
-                activeSessionItem.RevokedAt = now;
-                activeSessionItem.TokenVersion += 1;
-                activeSessionItem.RevokedReason = "Admin revoked all sessions";
-                await _authSessionRepository.UpdateAsync(activeSessionItem);
-                var activeTokens = await _refreshTokenRepository.GetListAsync(
-                    x => x.SessionId == activeSessionItem.Id && x.UsedAt == null && x.RevokedAt == null);
-                foreach (var activeToken in activeTokens)
-                {
-                    activeToken.RevokedAt = now;
-                    activeToken.RevokedReason = "Admin revoked all sessions";
-                    await _refreshTokenRepository.UpdateAsync(activeToken);
-                }
+                await _unitOfWork.RollbackAsync();
+                return TResponse<bool>.FailResponse("Không có phiên đăng nhập nào để thu hồi!", 404);
             }
+            await _refreshTokenRepository.RevokeActiveRefreshTokensBySessionIdsAsync(now);
             await _unitOfWork.CommitAsync();
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogError(ex, "Thu hồi toàn bộ phiên đăng nhập thất bại");
             await _unitOfWork.RollbackAsync();
             throw;
         }
         return TResponse<bool>.SuccessResponse(true);
     }
 
-    public async Task<TResponse<List<SessionResponseDTO>>> GetMySessionsAsync(Guid Iduser)
+    public async Task<TResponse<List<SessionResponseDTO>>> GetMySessionsAsync(string userIdRaw)
     {
-        if (!Guid.TryParse(Iduser.ToString(), out var userId))
+        if (!Guid.TryParse(userIdRaw, out var userId))
         {
             return TResponse<List<SessionResponseDTO>>.FailResponse("Mã người dùng không hợp lệ!", 400);
         }
-        var sessions = await _authSessionRepository.GetListAsync(x => x.UserId == Iduser);
+        var sessions = await _authSessionRepository.GetListAsync(x => x.UserId == userId);
         var sessionDtos = sessions.Select(s => new SessionResponseDTO
         {
             Id = s.Id,
@@ -413,6 +435,47 @@ public class UserService : IUserService
         var subject = "Test Email";
         var htmlBody = "<h1>This is a test email</h1><p>Sent from the Base API.</p>";
         await _emailService.SendAsync(emailTo, subject, htmlBody);
+    }
+
+    public async Task<TResponse<bool>> RevokeSessionAsync(Guid IdSession, string IdUser)
+    {
+        if (IdSession == Guid.Empty)
+        {
+            return TResponse<bool>.FailResponse("Thiếu thông tin phiên đăng nhập!", 400);
+        }
+        var session = await _authSessionRepository.GetByIdAsync(IdSession);
+        if (session == null)
+        {
+            return TResponse<bool>.FailResponse("Phiên đăng nhập không tồn tại!", 404);
+        }
+
+        if (session.Status == AuthSessionStatus.Revoked)
+        {
+            return TResponse<bool>.FailResponse("Phiên đăng nhập đã bị thu hồi!", 400);
+        }
+
+        if (session.UserId != Guid.Parse(IdUser))
+        {
+            return TResponse<bool>.FailResponse("Không thể thu hồi phiên đăng nhập của người dùng khác!", 400);
+        }
+
+        var now = DateTime.UtcNow;
+        session.Status = AuthSessionStatus.Revoked;
+        session.RevokedAt = now;
+        session.RevokedReason = "Revoked by user";
+        session.TokenVersion += 1;
+        await _authSessionRepository.UpdateAsync(session);
+
+        var activeTokens = await _refreshTokenRepository.GetListAsync(
+            x => x.SessionId == session.Id && x.UsedAt == null && x.RevokedAt == null);
+        foreach (var activeToken in activeTokens)
+        {
+            activeToken.RevokedAt = now;
+            activeToken.RevokedReason = "Revoked by user";
+            await _refreshTokenRepository.UpdateAsync(activeToken);
+        }
+
+        return TResponse<bool>.SuccessResponse(true);
     }
 
     private static string Validate(UserBaseDTO r)

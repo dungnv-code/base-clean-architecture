@@ -1,13 +1,12 @@
+using Application.DTOs.EForm;
 using Application.DTOs.Role;
-using Domain.Entities;
-
 namespace Application.IServices;
 
 public interface IRoleService
 {
-    Task<Role> GetByIdAsync(Guid id);
-    Task<Role> CreateAsync(RoleDTO request);
-    Task<Role> UpdateAsync(Guid id, RoleDTO request);
-    Task<List<Role>> GetListAsync(RoleQueryDTO query);
-    Task<bool> DeleteAsync(Guid id);
+    Task<TResponse<RoleDTOResponse>> GetByIdAsync(Guid id);
+    Task<TResponse<RoleDTOResponse>> CreateAsync(RoleDTO request);
+    Task<TResponse<RoleDTOResponse>> UpdateAsync(Guid id, RoleDTO request);
+    Task<TResponse<List<RoleDTOResponse>>> GetListAsync(RoleQueryDTO query);
+    Task<TResponse<bool>> DeleteAsync(Guid id);
 }

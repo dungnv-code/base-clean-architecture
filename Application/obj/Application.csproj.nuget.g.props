@@ -13,6 +13,7 @@
     <SourceRoot Include="C:\Users\dungnv\.nuget\packages\" />
   </ItemGroup>
   <ImportGroup Condition=" '$(ExcludeRestorePackageImports)' != 'true' ">
+    <Import Project="$(NuGetPackageRoot)stackexchange.redis\3.5.0\build\StackExchange.Redis.props" Condition="Exists('$(NuGetPackageRoot)stackexchange.redis\3.5.0\build\StackExchange.Redis.props')" />
     <Import Project="$(NuGetPackageRoot)microsoft.entityframeworkcore\8.0.20\buildTransitive\net8.0\Microsoft.EntityFrameworkCore.props" Condition="Exists('$(NuGetPackageRoot)microsoft.entityframeworkcore\8.0.20\buildTransitive\net8.0\Microsoft.EntityFrameworkCore.props')" />
   </ImportGroup>
 </Project>

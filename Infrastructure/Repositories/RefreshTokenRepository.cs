@@ -27,4 +27,15 @@ class RefreshTokenRepository : Repository<RefreshToken>, IRefreshTokenRepository
                 x.ExpiresAt > now)
         .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.UsedAt, now));
     }
+
+    public async Task<int> RevokeActiveRefreshTokensBySessionIdsAsync(DateTime now)
+    {
+        return await _dbSet
+            .Where(x =>
+                x.UsedAt == null &&
+                x.RevokedAt == null &&
+                x.ExpiresAt > now)
+        .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.RevokedAt, now)
+        .SetProperty(x => x.RevokedReason, "Admin revoke all refresh tokens"));
+    }
 }

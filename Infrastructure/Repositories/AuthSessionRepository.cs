@@ -20,4 +20,16 @@ public class AuthSessionRepository : Repository<AuthSession>, IAuthSessionReposi
         }
         return await query.OrderByDescending(x => x.LastUsedAt).FirstOrDefaultAsync();
     }
+
+    public async Task<int> RevokeActiveSessionsAsync(DateTime now)
+    {
+        return await _dbSet.Where(x => x.Status == AuthSessionStatus.Active
+        && x.RevokedAt == null && x.ExpiresAt > now && x.AbsoluteExpiresAt > now)
+        .ExecuteUpdateAsync(setter => setter.SetProperty(x => x.RevokedAt, now)
+        .SetProperty(x => x.RevokedReason, "Admin revoke all sessions")
+        .SetProperty(x => x.TokenVersion, x => x.TokenVersion + 1)
+        .SetProperty(x => x.Status, AuthSessionStatus.Revoked));
+    }
+
+
 }

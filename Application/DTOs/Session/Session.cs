@@ -6,7 +6,6 @@ namespace Application.DTOs.Session;
 public class SessionResponseDTO
 {
     public Guid Id { get; set; }
-    public string UserId { get; set; } = string.Empty;
     public string DeviceName { get; set; } = string.Empty;
     public string UserAgent { get; set; } = string.Empty;
     public string IpAddress { get; set; } = string.Empty;
