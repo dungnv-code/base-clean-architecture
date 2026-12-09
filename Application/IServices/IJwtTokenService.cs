@@ -1,5 +1,7 @@
 using Domain.Entities;
 
+namespace Application.IServices;
+
 public interface IJwtTokenService
 {
     string GenerateAccessToken(User user, IEnumerable<string> roles, int TokenVersion, Guid SessionId);

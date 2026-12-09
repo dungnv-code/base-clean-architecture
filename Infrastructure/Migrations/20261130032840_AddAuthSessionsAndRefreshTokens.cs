@@ -8,6 +8,10 @@ namespace Infrastructure.Migrations;
 /// <inheritdoc />
 public partial class AddAuthSessionsAndRefreshTokens : Migration
 {
+    private static readonly string[] UserIdDeviceIdColumns = { "UserId", "DeviceId" };
+    private static readonly string[] UserIdStatusColumns = { "UserId", "Status" };
+    private static readonly string[] SessionIdUsedAtRevokedAtColumns = { "SessionId", "UsedAt", "RevokedAt" };
+
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
@@ -125,12 +129,12 @@ DROP TABLE [UserSessions];
         migrationBuilder.CreateIndex(
             name: "IX_AuthSessions_UserId_DeviceId",
             table: "AuthSessions",
-            columns: new[] { "UserId", "DeviceId" });
+            columns: UserIdDeviceIdColumns);
 
         migrationBuilder.CreateIndex(
             name: "IX_AuthSessions_UserId_Status",
             table: "AuthSessions",
-            columns: new[] { "UserId", "Status" });
+            columns: UserIdStatusColumns);
 
         migrationBuilder.CreateIndex(
             name: "IX_RefreshTokens_FamilyId",
@@ -145,7 +149,7 @@ DROP TABLE [UserSessions];
         migrationBuilder.CreateIndex(
             name: "IX_RefreshTokens_SessionId_UsedAt_RevokedAt",
             table: "RefreshTokens",
-            columns: new[] { "SessionId", "UsedAt", "RevokedAt" });
+            columns: SessionIdUsedAtRevokedAtColumns);
 
         migrationBuilder.CreateIndex(
             name: "IX_RefreshTokens_TokenHash",

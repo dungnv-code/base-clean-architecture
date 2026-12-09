@@ -10,6 +10,19 @@ public partial class Refreshtoken : Migration
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
     {
+        // Users.Email is narrowed from varchar(500) to varchar(100) before the unique
+        // index is created. Normalize the existing values first so the column change
+        // cannot silently truncate data or collide on the unique index.
+        migrationBuilder.Sql(@"
+            UPDATE [Users] SET [Email] = LTRIM(RTRIM([Email]));
+
+            IF EXISTS (SELECT 1 FROM [Users] WHERE LEN([Email]) > 100)
+                THROW 50000, 'Users.Email contains values longer than 100 characters. Shorten them before applying this migration.', 1;
+
+            IF EXISTS (SELECT 1 FROM [Users] GROUP BY [Email] HAVING COUNT(*) > 1)
+                THROW 50000, 'Users.Email contains duplicate values. Resolve them before applying this migration.', 1;
+        ");
+
         migrationBuilder.AlterColumn<string>(
           name: "Email",
           table: "Users",
@@ -19,6 +32,19 @@ public partial class Refreshtoken : Migration
           oldClrType: typeof(string),
           oldType: "varchar(500)",
           oldMaxLength: 500);
+
+        // Roles.Code is narrowed from nvarchar(max) to nvarchar(450) before the unique
+        // index is created. Normalize the existing values first so the column change
+        // cannot silently truncate data or collide on the unique index.
+        migrationBuilder.Sql(@"
+            UPDATE [Roles] SET [Code] = LTRIM(RTRIM([Code]));
+
+            IF EXISTS (SELECT 1 FROM [Roles] WHERE LEN([Code]) > 450)
+                THROW 50000, 'Roles.Code contains values longer than 450 characters. Shorten them before applying this migration.', 1;
+
+            IF EXISTS (SELECT 1 FROM [Roles] GROUP BY [Code] HAVING COUNT(*) > 1)
+                THROW 50000, 'Roles.Code contains duplicate values. Resolve them before applying this migration.', 1;
+        ");
 
         migrationBuilder.AlterColumn<string>(
             name: "Code",
@@ -94,10 +120,12 @@ public partial class Refreshtoken : Migration
         migrationBuilder.AlterColumn<string>(
             name: "Email",
             table: "Users",
-            type: "nvarchar(max)",
+            type: "varchar(500)",
+            maxLength: 500,
             nullable: false,
             oldClrType: typeof(string),
-            oldType: "nvarchar(450)");
+            oldType: "varchar(100)",
+            oldMaxLength: 100);
 
         migrationBuilder.AlterColumn<string>(
             name: "Code",

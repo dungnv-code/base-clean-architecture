@@ -1,3 +1,5 @@
+namespace Application.IServices;
+
 public interface IRedisService
 {
     // String / Cache

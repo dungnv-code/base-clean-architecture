@@ -2,6 +2,7 @@
 
 using Application;
 using Application.IRepositories;
+using Application.IServices;
 using Application.Services;
 using Infrastructure.Email;
 using Infrastructure.Persistence;
@@ -48,6 +49,14 @@ public static class DependencyInjection
             services.AddSingleton<IConnectionMultiplexer>(_ =>
             {
                 var options = ConfigurationOptions.Parse(redisConnection);
+
+                // Mật khẩu Redis (nếu có) lấy từ config Redis:Password (được nạp từ
+                // biến môi trường REDIS_PASSWORD). Gán trực tiếp để không phải escape
+                // ký tự đặc biệt trong connection string.
+                var redisPassword = configuration["Redis:Password"];
+                if (!string.IsNullOrWhiteSpace(redisPassword))
+                    options.Password = redisPassword;
+
                 options.AbortOnConnectFail = false;
                 options.ConnectRetry = 3;
                 options.ConnectTimeout = 5000;

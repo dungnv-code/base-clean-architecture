@@ -13,12 +13,22 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using Application.IRepositories;
+using Application.IServices;
 using Domain.Entities;
 Env.Load();
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Configuration["Jwt:Secret"] = Environment.GetEnvironmentVariable("JWT_SECRET_KEY");
 builder.Configuration["Email:Password"] = Environment.GetEnvironmentVariable("EMAIL_PASSWORD");
+
+// Mật khẩu Redis lấy từ biến môi trường REDIS_PASSWORD (không commit vào appsettings).
+// Truyền qua config riêng thay vì nối chuỗi để tránh trùng "password=" hoặc vỡ
+// connection string khi mật khẩu chứa ký tự đặc biệt (',', '=', ...).
+var redisPassword = Environment.GetEnvironmentVariable("REDIS_PASSWORD");
+if (!string.IsNullOrWhiteSpace(redisPassword))
+{
+    builder.Configuration["Redis:Password"] = redisPassword;
+}
 
 builder.Services.Configure<JwtSettings>(
     builder.Configuration.GetSection("JwtSettings")
@@ -133,10 +143,14 @@ builder.Services.AddSwaggerGen(c =>
     });
 });
 
+var allowedOrigins = builder.Configuration
+    .GetSection("Cors:AllowedOrigins")
+    .Get<string[]>() ?? Array.Empty<string>();
+
 builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(policy =>
-        policy.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader());
+        policy.WithOrigins(allowedOrigins).AllowAnyMethod().AllowAnyHeader());
 });
 
 builder.Services.AddInfrastructure(builder.Configuration);
@@ -163,4 +177,4 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 
-app.Run();
+await app.RunAsync();
