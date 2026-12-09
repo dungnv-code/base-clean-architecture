@@ -1,4 +1,6 @@
 // Application/Common/CacheKeys.cs
+namespace Application.Common.CacheKeys;
+
 public static class CacheKeys
 {
     private const string Prefix = "basebe";

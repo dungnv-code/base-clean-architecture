@@ -1,4 +1,3 @@
-using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -12,12 +11,14 @@ public partial class Refreshtoken : Migration
     protected override void Up(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.AlterColumn<string>(
-            name: "Email",
-            table: "Users",
-            type: "nvarchar(450)",
-            nullable: false,
-            oldClrType: typeof(string),
-            oldType: "nvarchar(max)");
+          name: "Email",
+          table: "Users",
+          type: "varchar(100)",
+          maxLength: 100,
+          nullable: false,
+          oldClrType: typeof(string),
+          oldType: "varchar(500)",
+          oldMaxLength: 500);
 
         migrationBuilder.AlterColumn<string>(
             name: "Code",
@@ -107,4 +108,3 @@ public partial class Refreshtoken : Migration
             oldType: "nvarchar(450)");
     }
 }
-

@@ -13,6 +13,8 @@ using Domain.Entities;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Application.DTOs.Session;
+using Application.Common;
+using Application.Common.CacheKeys;
 namespace Application.Services;
 
 public class UserService : IUserService
@@ -49,12 +51,22 @@ public class UserService : IUserService
 
     public async Task<TResponse<List<UserResponseDTO>>> GetListAsync(UserQueryDTO query)
     {
+        var ver = long.TryParse(await _redis.GetAsync(CacheKeys.UserListVersion), out var v) ? v : 0;
+        var queryHash = QueryHash.Create(query);
+        var key = CacheKeys.UserList(ver, queryHash);
+        var cached = await _redis.GetJsonAsync<PagedResultCache<UserResponseDTO>>(key);
+        if (cached is not null)
+        {
+            return TResponse<List<UserResponseDTO>>.SuccessResponse(cached.Items, metaData: new MetaDataDTO { Page = cached.Page, PageSize = cached.PageSize, Total = cached.Total });
+        }
         try
         {
             var result = await _repo.GetListAsync(query);
+            var data = new PagedResultCache<UserResponseDTO> { Items = result.Items.Select(Map).ToList(), Page = query.Page, PageSize = query.PageSize, Total = result.Total };
+            await _redis.SetJsonAsync(key, data, TimeSpan.FromSeconds(60));
             return TResponse<List<UserResponseDTO>>.SuccessResponse(
-                result.Items.Select(Map).ToList(),
-                metaData: new MetaDataDTO { Page = query.Page, PageSize = query.PageSize, Total = result.Total });
+                data.Items,
+                metaData: new MetaDataDTO { Page = query.Page, PageSize = query.PageSize, Total = data.Total });
         }
         catch (Exception ex)
         {
@@ -113,6 +125,7 @@ public class UserService : IUserService
             var newUser = await _repo.CreateAsync(entity);
             await _userRoleRepository.CreateAsync(userRole);
             await _unitOfWork.CommitAsync();
+            await _redis.IncrementAsync(CacheKeys.UserListVersion);
             return TResponse<UserResponseDTO>.SuccessResponse(Map(newUser));
         }
         catch (Exception ex)
@@ -139,6 +152,8 @@ public class UserService : IUserService
             entity.Avatar = request.Avatar.Trim();
             var userDTO = Map(await _repo.UpdateAsync(entity));
             await _unitOfWork.CommitAsync();
+            await _redis.DeleteAsync(CacheKeys.User(userDTO.Id));
+            await _redis.IncrementAsync(CacheKeys.UserListVersion);
             return TResponse<UserResponseDTO>.SuccessResponse(userDTO);
         }
         catch (Exception ex)
@@ -152,6 +167,11 @@ public class UserService : IUserService
     public async Task<TResponse<bool>> DeleteAsync(Guid id)
     {
         var ok = await _repo.DeleteAsync(id);
+        if (ok)
+        {
+            await _redis.DeleteAsync(CacheKeys.User(id));
+            await _redis.IncrementAsync(CacheKeys.UserListVersion);
+        }
         return ok ? TResponse<bool>.SuccessResponse(true) : TResponse<bool>.FailResponse(UserMessage.NOT_FOUND, 404);
     }
 
