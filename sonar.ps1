@@ -29,7 +29,7 @@ if (-not $installed) {
 }
 
 & dotnet sonarscanner begin "/k:$ProjectKey" "/o:$Organization" "/d:sonar.host.url=$HostUrl" "/d:sonar.token=$Token" `
-    "/d:sonar.exclusions=**/bin/**,**/obj/**,**/Migrations/**,**/*.Designer.cs,**/Logs/**,**/wwwroot/**" `
+    "/d:sonar.exclusions=**/bin/**,**/obj/**,**/Migrations/**,**/*.Designer.cs,**/Logs/**,**/wwwroot/**,**/coverage-report/**,**/TestResults/**","**/Tests/**" `
     "/d:sonar.coverage.exclusions=**/Migrations/**,**/*.Designer.cs,**/Tests/**,**/Program.cs,**/DependencyInjection.cs" `
     "/d:sonar.cs.cobertura.reportsPaths=$ResultsDirectory/**/coverage.cobertura.xml"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
