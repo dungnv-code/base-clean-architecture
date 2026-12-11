@@ -11,6 +11,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "infrastructure", "infrastru
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Api", "Api\Api.csproj", "{BB1EF657-2283-4305-8756-CAD95D91D3EB}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Tests", "Tests", "{0AB3BF05-4346-4AA6-1389-037BE0695223}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Basebe.Tests", "Tests\Basebe.Tests.csproj", "{57E3D75A-72ED-410A-AE93-5A842ADFC5C1}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -69,8 +73,23 @@ Global
 		{BB1EF657-2283-4305-8756-CAD95D91D3EB}.Release|x64.Build.0 = Release|Any CPU
 		{BB1EF657-2283-4305-8756-CAD95D91D3EB}.Release|x86.ActiveCfg = Release|Any CPU
 		{BB1EF657-2283-4305-8756-CAD95D91D3EB}.Release|x86.Build.0 = Release|Any CPU
+		{57E3D75A-72ED-410A-AE93-5A842ADFC5C1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{57E3D75A-72ED-410A-AE93-5A842ADFC5C1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{57E3D75A-72ED-410A-AE93-5A842ADFC5C1}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{57E3D75A-72ED-410A-AE93-5A842ADFC5C1}.Debug|x64.Build.0 = Debug|Any CPU
+		{57E3D75A-72ED-410A-AE93-5A842ADFC5C1}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{57E3D75A-72ED-410A-AE93-5A842ADFC5C1}.Debug|x86.Build.0 = Debug|Any CPU
+		{57E3D75A-72ED-410A-AE93-5A842ADFC5C1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{57E3D75A-72ED-410A-AE93-5A842ADFC5C1}.Release|Any CPU.Build.0 = Release|Any CPU
+		{57E3D75A-72ED-410A-AE93-5A842ADFC5C1}.Release|x64.ActiveCfg = Release|Any CPU
+		{57E3D75A-72ED-410A-AE93-5A842ADFC5C1}.Release|x64.Build.0 = Release|Any CPU
+		{57E3D75A-72ED-410A-AE93-5A842ADFC5C1}.Release|x86.ActiveCfg = Release|Any CPU
+		{57E3D75A-72ED-410A-AE93-5A842ADFC5C1}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{57E3D75A-72ED-410A-AE93-5A842ADFC5C1} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 EndGlobal

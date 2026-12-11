@@ -52,5 +52,8 @@ public class UnitOfWork : IUnitOfWork, IAsyncDisposable
     }
 
     public async ValueTask DisposeAsync()
-        => await DisposeTransactionAsync();
+    {
+        await DisposeTransactionAsync();
+        GC.SuppressFinalize(this);
+    }
 }

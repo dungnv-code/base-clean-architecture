@@ -43,3 +43,12 @@ msbuild.wrn
 /Api/.env
 /Infrastructure/Migrations/20251218064124_SuaLaiNgayNghi.cs
 /Infrastructure/Migrations/20251218064124_SuaLaiNgayNghi.Designer.cs
+
+# Test coverage
+TestResults/
+coverage*.xml
+coverage*.json
+coverage*.info
+
+# SonarScanner local work dir
+.sonarqube/

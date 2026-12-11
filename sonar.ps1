@@ -3,7 +3,8 @@ param(
     [string]$HostUrl = "https://sonarcloud.io",
     [string]$Organization = $env:SONAR_ORGANIZATION,
     [string]$ProjectKey = "basebe",
-    [string]$Solution = "Base code be.sln"
+    [string]$Solution = "Base code be.sln",
+    [string]$ResultsDirectory = "TestResults"
 )
 
 $ErrorActionPreference = "Stop"
@@ -27,11 +28,26 @@ if (-not $installed) {
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 
-& dotnet sonarscanner begin "/k:$ProjectKey" "/o:$Organization" "/d:sonar.host.url=$HostUrl" "/d:sonar.token=$Token"
+& dotnet sonarscanner begin "/k:$ProjectKey" "/o:$Organization" "/d:sonar.host.url=$HostUrl" "/d:sonar.token=$Token" `
+    "/d:sonar.exclusions=**/bin/**,**/obj/**,**/Migrations/**,**/*.Designer.cs,**/Logs/**,**/wwwroot/**" `
+    "/d:sonar.coverage.exclusions=**/Migrations/**,**/*.Designer.cs,**/Tests/**,**/Program.cs,**/DependencyInjection.cs" `
+    "/d:sonar.cs.cobertura.reportsPaths=$ResultsDirectory/**/coverage.cobertura.xml"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 & dotnet build $Solution
 if ($LASTEXITCODE -ne 0) {
+    & dotnet sonarscanner end "/d:sonar.token=$Token"
+    exit $LASTEXITCODE
+}
+
+# Chay unit test + thu coverage (coverlet -> cobertura) de SonarCloud doc duoc.
+if (Test-Path $ResultsDirectory) {
+    Remove-Item -Recurse -Force $ResultsDirectory
+}
+
+& dotnet test $Solution --no-build --collect:"XPlat Code Coverage" --results-directory $ResultsDirectory
+if ($LASTEXITCODE -ne 0) {
+    Write-Error "Unit test that bai, dung phan tich SonarCloud."
     & dotnet sonarscanner end "/d:sonar.token=$Token"
     exit $LASTEXITCODE
 }
