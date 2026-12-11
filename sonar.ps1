@@ -18,7 +18,25 @@ if (-not $Organization) {
 }
 
 if (-not (Get-Command java -ErrorAction SilentlyContinue)) {
-    Write-Warning "Khong tim thay Java. SonarScanner (.NET) can JRE 17 tro len de chay."
+    $candidates = @()
+    if ($env:JAVA_HOME) { $candidates += (Join-Path $env:JAVA_HOME 'bin\java.exe') }
+    $userJdks = Join-Path $env:USERPROFILE '.jdks'
+    if (Test-Path $userJdks) {
+        $candidates += Get-ChildItem $userJdks -Recurse -Filter 'java.exe' -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -like '*\bin\java.exe' } |
+            Sort-Object FullName -Descending |
+            Select-Object -ExpandProperty FullName
+    }
+    $found = $candidates | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+    if ($found) {
+        $javaBin = Split-Path $found -Parent
+        $env:JAVA_HOME = Split-Path $javaBin -Parent
+        $env:Path = $javaBin + ';' + $env:Path
+        Write-Host "Dung Java: $($env:JAVA_HOME)"
+    }
+    else {
+        Write-Warning "Khong tim thay Java. SonarScanner (.NET) can JRE 17 tro len de chay."
+    }
 }
 
 $installed = (& dotnet tool list --global) -match "dotnet-sonarscanner"

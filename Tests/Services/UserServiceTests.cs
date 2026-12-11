@@ -575,4 +575,94 @@ public class UserServiceTests
 
         h.Email.Verify(e => e.SendAsync("a@b.com", It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
     }
+
+    [Fact]
+    public async Task RefreshTokenAsync_Valid_RotatesTokens()
+    {
+        var h = new Harness();
+        var sessionId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var now = DateTime.UtcNow;
+
+        var storedToken = new RefreshToken
+        {
+            Id = Guid.NewGuid(),
+            SessionId = sessionId,
+            FamilyId = Guid.NewGuid(),
+            ExpiresAt = now.AddDays(1)
+        };
+        var session = new AuthSession
+        {
+            Id = sessionId,
+            UserId = userId,
+            Status = AuthSessionStatus.Active,
+            ExpiresAt = now.AddDays(1),
+            AbsoluteExpiresAt = now.AddDays(7)
+        };
+        var user = MakeUser();
+        user.Id = userId;
+
+        h.Jwt.Setup(j => j.ComputeSha256Hash(It.IsAny<string>())).Returns("hash");
+        h.RefreshRepo.Setup(r => r.GetRefreshTokenHashAsync("hash")).ReturnsAsync(storedToken);
+        h.SessionRepo.Setup(r => r.GetByIdAsync(sessionId)).ReturnsAsync(session);
+        h.RefreshRepo.Setup(r => r.TryMarkAsUsedAsync(storedToken.Id, It.IsAny<DateTime>())).ReturnsAsync(1);
+        h.Repo.Setup(r => r.GetByIdAsync(userId)).ReturnsAsync(user);
+        h.Jwt.Setup(j => j.GenerateRefreshToken()).Returns(("new-raw", "new-hash", now.AddDays(7)));
+        h.SessionRepo.Setup(r => r.UpdateAsync(It.IsAny<AuthSession>())).ReturnsAsync((AuthSession s) => s);
+        h.UserRoleRepo.Setup(r => r.GetRolesByUserIdAsync(userId)).ReturnsAsync(new List<RoleDTO>());
+        h.Jwt.Setup(j => j.GenerateAccessToken(It.IsAny<User>(), It.IsAny<IEnumerable<string>>(), It.IsAny<int>(), It.IsAny<Guid>())).Returns("new-access");
+        h.RefreshRepo.Setup(r => r.CreateAsync(It.IsAny<RefreshToken>())).ReturnsAsync((RefreshToken t) => t);
+        h.RefreshRepo.Setup(r => r.UpdateAsync(It.IsAny<RefreshToken>())).ReturnsAsync((RefreshToken t) => t);
+
+        var result = await h.Build().RefreshTokenAsync(new RefreshTokenRequestDTO { Token = "abc" }, "ua", "ip");
+
+        Assert.True(result.Success);
+        Assert.Equal("new-access", result.Data!.AccessToken);
+        Assert.Equal("new-raw", result.Data.RefreshToken);
+        Assert.NotNull(storedToken.UsedAt);
+    }
+
+    [Fact]
+    public async Task RefreshTokenAsync_ReuseDetected_RevokesSessionAndFails()
+    {
+        var h = new Harness();
+        var sessionId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var now = DateTime.UtcNow;
+
+        var storedToken = new RefreshToken
+        {
+            Id = Guid.NewGuid(),
+            SessionId = sessionId,
+            FamilyId = Guid.NewGuid(),
+            ExpiresAt = now.AddDays(1)
+        };
+        var currentToken = new RefreshToken { Id = storedToken.Id, UsedAt = now.AddMinutes(-1) };
+        var session = new AuthSession
+        {
+            Id = sessionId,
+            UserId = userId,
+            Status = AuthSessionStatus.Active,
+            ExpiresAt = now.AddDays(1),
+            AbsoluteExpiresAt = now.AddDays(7)
+        };
+
+        h.Jwt.Setup(j => j.ComputeSha256Hash(It.IsAny<string>())).Returns("hash");
+        h.RefreshRepo.Setup(r => r.GetRefreshTokenHashAsync("hash")).ReturnsAsync(storedToken);
+        h.SessionRepo.Setup(r => r.GetByIdAsync(sessionId)).ReturnsAsync(session);
+        h.RefreshRepo.Setup(r => r.TryMarkAsUsedAsync(storedToken.Id, It.IsAny<DateTime>())).ReturnsAsync(0);
+        h.RefreshRepo.Setup(r => r.GetByIdAsNoTrackingAsync(storedToken.Id)).ReturnsAsync(currentToken);
+        h.SessionRepo.Setup(r => r.UpdateAsync(It.IsAny<AuthSession>())).ReturnsAsync((AuthSession s) => s);
+        h.RefreshRepo.Setup(r => r.GetListAsync(
+                It.IsAny<Expression<Func<RefreshToken, bool>>>(), It.IsAny<int>(), It.IsAny<int>(),
+                It.IsAny<string>(), It.IsAny<bool>()))
+            .ReturnsAsync(new List<RefreshToken> { new() { Id = Guid.NewGuid(), SessionId = sessionId } });
+        h.RefreshRepo.Setup(r => r.UpdateAsync(It.IsAny<RefreshToken>())).ReturnsAsync((RefreshToken t) => t);
+
+        var result = await h.Build().RefreshTokenAsync(new RefreshTokenRequestDTO { Token = "abc" }, "ua", "ip");
+
+        Assert.False(result.Success);
+        Assert.Equal(401, result.Code);
+        Assert.Equal(AuthSessionStatus.Revoked, session.Status);
+    }
 }
